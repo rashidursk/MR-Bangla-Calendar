@@ -41,3 +41,6 @@ Optional daily background HTTPS Panchang sync using JobScheduler; requires user-
 
 ## v3.1.0
 Ramadan list based on adjusted HijrahDate, cached Fajr/Maghrib, manual offline true-north Qibla bearing. No live compass. Android build not tested.
+
+## v3.3.0
+Prayer calculation settings and Ramadan monthly fetch; cache separated by method and school. Android build not tested.
