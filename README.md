@@ -23,3 +23,9 @@ Monthly PDF export via Android document picker; selected date text sharing. PDF 
 
 ## v2.2.0
 Opt-in daily notification around 08:00, with today’s events and optional annual recurrence for all past events. Inexact alarm may be delayed. Android 13+ notification permission required. February 29 repeats only on leap years. Gregorian date only; West Bengal data remains unavailable.
+
+## v2.4.0
+Panjika screen supports local JSON import, merged by ISO Gregorian date. Each date maps to an object with Bengali keys বাংলা তারিখ and উৎস (required), plus optional তিথি, নক্ষত্র, যোগ, করণ. Imported data is explicitly unverified. No actual Panchang dataset is bundled. Existing Bangladesh calendar remains unchanged. Android build not tested.
+
+## v2.5.0
+Default region West Bengal; imported dates appear in dashboard, Gregorian grid, converter, sharing and PDF. Missing dates are explicitly unavailable. Bangladesh remains selectable. Optional উৎসব and ছুটি string fields in imported JSON appear in annual list, marked imported. No verified dataset or automatic download bundled. Widget still uses Bangladesh dates. Build/device testing pending.
