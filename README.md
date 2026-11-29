@@ -32,3 +32,12 @@ Default region West Bengal; imported dates appear in dashboard, Gregorian grid, 
 
 ## v2.6.0
 Manual HTTPS JSON update with validation and 2 MB limit; no default feed or verified data. Region-aware widget refresh on app render. Missing dates use a dash in grid. Build/device tests pending.
+
+## v2.8.0
+Annual imported Panchang coverage report by month, including complete field count and missing Bengali dates. No verified dataset bundled.
+
+## v3.0.0
+Optional daily background HTTPS Panchang sync using JobScheduler; requires user-configured JSON URL. No verified dataset bundled. Android build not tested.
+
+## v3.1.0
+Ramadan list based on adjusted HijrahDate, cached Fajr/Maghrib, manual offline true-north Qibla bearing. No live compass. Android build not tested.
