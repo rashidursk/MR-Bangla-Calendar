@@ -11,3 +11,15 @@ Offline date-based personal events, upcoming list, deletion and calendar markers
 
 ## v1.8.0
 12 accent themes, AMOLED background, label font family selection, compact calendar and system bar contrast. Reminder notifications and verified panjika remain pending. Android build not tested.
+
+## v1.9.0
+Button contrast, theme swatches, calendar row height, diary/event JSON backup and merge restore. Existing keys are preserved. Android build not tested.
+
+## v2.0.0
+Monthly calculated Hijri calendar and home widget (Bangladesh civil dates, periodic refresh). Android build/device tests pending. West Bengal data, PDF and notifications not included.
+
+## v2.1.0
+Monthly PDF export via Android document picker; selected date text sharing. PDF uses Bangladesh civil dates, not West Bengal panjika. Android build and device rendering not tested.
+
+## v2.2.0
+Opt-in daily notification around 08:00, with today’s events and optional annual recurrence for all past events. Inexact alarm may be delayed. Android 13+ notification permission required. February 29 repeats only on leap years. Gregorian date only; West Bengal data remains unavailable.
