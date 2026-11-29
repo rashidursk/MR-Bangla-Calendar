@@ -29,3 +29,6 @@ Panjika screen supports local JSON import, merged by ISO Gregorian date. Each da
 
 ## v2.5.0
 Default region West Bengal; imported dates appear in dashboard, Gregorian grid, converter, sharing and PDF. Missing dates are explicitly unavailable. Bangladesh remains selectable. Optional উৎসব and ছুটি string fields in imported JSON appear in annual list, marked imported. No verified dataset or automatic download bundled. Widget still uses Bangladesh dates. Build/device testing pending.
+
+## v2.6.0
+Manual HTTPS JSON update with validation and 2 MB limit; no default feed or verified data. Region-aware widget refresh on app render. Missing dates use a dash in grid. Build/device tests pending.
