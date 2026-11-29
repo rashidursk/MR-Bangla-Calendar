@@ -5,3 +5,9 @@ v1.2.0: horizontal month swipe, date interval calculator, Hijri Bengali formatti
 
 ## v1.3.0
 System bar insets, icon cards, icon navigation, localized dashboard date. Existing preferences retained. Panjika, holiday and prayer data remain pending. Android build not tested.
+
+## v1.7.0
+Offline date-based personal events, upcoming list, deletion and calendar markers. Scheduled notifications are not implemented.
+
+## v1.8.0
+12 accent themes, AMOLED background, label font family selection, compact calendar and system bar contrast. Reminder notifications and verified panjika remain pending. Android build not tested.
