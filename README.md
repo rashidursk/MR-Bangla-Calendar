@@ -44,3 +44,15 @@ Ramadan list based on adjusted HijrahDate, cached Fajr/Maghrib, manual offline t
 
 ## v3.3.0
 Prayer calculation settings and Ramadan monthly fetch; cache separated by method and school. Android build not tested.
+
+## 3.4.0
+Offline Bengali dates derived from PAC Bengal & Assam month starts, 2026-04-15 through 2027-04-13; imports override. Not full daily panchang. Source: https://packolkata.imd.gov.in/panchang/en/regional-calendars
+
+## v3.5.0
+Approximate offline Kolkata sunrise/sunset (IST), today highlight and selected-day Panjika shortcut. No new verified daily Panchang dataset.
+
+## v3.6.0
+Compact Material 3 buttons, icon navigation drawer, page transition, compact dashboard tiles and calendar cells. Existing data unchanged. Android build pending.
+
+## v3.7.0
+Festival search, category filters, calendar markers and selected-day details. Existing swipe retained. No new verified festival dataset.

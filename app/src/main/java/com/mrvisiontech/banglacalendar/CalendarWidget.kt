@@ -16,7 +16,7 @@ class CalendarWidget: AppWidgetProvider(){
   val prefs=context.getSharedPreferences("calendar",Context.MODE_PRIVATE)
   val wb=prefs.getBoolean("west_bengal",true)
   val imported=runCatching{org.json.JSONObject(prefs.getString("panjika_import","{}") ?: "{}").optJSONObject(d.toString())?.optString("বাংলা তারিখ")}.getOrNull()
-  val display=if(wb) imported?.takeIf{it.isNotBlank()} ?: "তথ্য নেই" else "${bn(days+1)} ${names[m]} ${bn(y-593)}"
-  for(id in ids){val v=RemoteViews(context.packageName,R.layout.calendar_widget);v.setTextViewText(R.id.widget_date,display);v.setTextViewText(R.id.widget_sub,if(wb) "পশ্চিমবঙ্গ • আমদানিকৃত • $d" else "বাংলাদেশ • $d");v.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getActivity(context,0,Intent(context,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT));manager.updateAppWidget(id,v)}
+  val display=if(wb) imported?.takeIf{it.isNotBlank()} ?: BundledPanjika.entry(d)?.optString("বাংলা তারিখ") ?: "তথ্য নেই" else "${bn(days+1)} ${names[m]} ${bn(y-593)}"
+  for(id in ids){val v=RemoteViews(context.packageName,R.layout.calendar_widget);v.setTextViewText(R.id.widget_date,display);v.setTextViewText(R.id.widget_sub,if(wb) "পশ্চিমবঙ্গ • PAC / আমদানিকৃত • $d" else "বাংলাদেশ • $d");v.setOnClickPendingIntent(R.id.widget_root,PendingIntent.getActivity(context,0,Intent(context,MainActivity::class.java),PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT));manager.updateAppWidget(id,v)}
  }
 }
