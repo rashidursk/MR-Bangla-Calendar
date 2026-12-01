@@ -56,3 +56,54 @@ Compact Material 3 buttons, icon navigation drawer, page transition, compact das
 
 ## v3.7.0
 Festival search, category filters, calendar markers and selected-day details. Existing swipe retained. No new verified festival dataset.
+
+## v3.8.0 — Independent offline astronomical panjika
+- New pure Kotlin AstroPanjika computes sunrise tithi, paksha, nakshatra, yoga, karana and lunar rashi for 2000–2050 using a low-precision Sun/Moon model and approximate Lahiri ayanamsa. Kolkata, IST only. Existing imported/PAC information is displayed separately; no third-party APK data or code included.
+- Astronomical model reference: https://stjarnhimlen.se/comp/ppcomp.html ; field definitions: https://github.com/surendrajat/panchang/blob/main/docs/METHODOLOGY.md .
+- This is not a verified traditional almanac. Transition times, observance rules and auspicious ceremony dates are not provided. Existing PAC Bengali date coverage remains unchanged.
+- Standalone Kotlin compilation and comparison at the same approximate sunrise instant against Swiss Ephemeris Moshier/Lahiri over all 730 civil dates of 2026–2027: tithi 728, nakshatra 730, yoga 729, karana 728, lunar rashi 729 matches. Swiss Ephemeris used solely as a development comparison, not included in the app. Full Android build and device testing pending.
+
+## v3.9.0 — City-based Panjika and transitions
+- Ten West Bengal city presets, fixed IST, no location permission required. Defaults to Kolkata; selection persists separately from prayer settings.
+- Approximate first end time of the sunrise tithi, nakshatra, yoga and karana, up to 48 hours after sunrise. Next-day labels are shown. Minute resolution is not a guarantee of minute accuracy.
+- Sunrise-based annual list of Purnima, Amavasya and Ekadashi tithis, not an observance/fasting calendar. Tithis absent at sunrise can be omitted.
+- Traditional daylight windows Rahu Kala, Yamaganda and Gulika: https://vedicdrishti.in/panchang/methodology . Barabela/Kalabela not included.
+- Kotlin standalone test: 7,300 city/date cases in 2026–2027; 29,200 transition outputs passed availability and range checks. This is not a validation of astronomical accuracy. Full Android build/device test pending. Existing PAC coverage and stored data unchanged.
+
+## v4.0.0 — Daily Panjika
+- Daily cards, previous/today/next, daily PDF and text sharing (approximate calculations).
+- Widget shows approximate sunrise tithi at sufficient widget height; tap opens daily panjika.
+- Combined day bands and night bands from weekday eighths described at https://cs.rkmvu.ac.in/~tamal/jyotisha/barbela.html ; the solar convention here remains the existing apparent sunrise, so times can differ.
+- No fabricated festival or ceremony dates, no Amrita/Mahendra timings; imported data remains separate.
+- Android build and PDF/widget visual testing required. No dependencies or preference schema changed.
+- Smoke test (2026–2027, ten cities): 7,300 city/date cases, 29,200 transition results, 23,980 traditional time bands checked for availability and bounds, not astronomical accuracy. Pure Kotlin compiled successfully.
+
+## v4.1.0 — Annual lists, calendar tithi and expanded widget
+- Calendar cells can show approximate sunrise tithi (compact paksha/number labels, with legend and full selected-day summary). Toggle persists in `grid_tithi` (default enabled).
+- Festival list has previous/next year controls and a month filter. Cached parsed imported JSON avoids repeatedly parsing the entire data on every day lookup.
+- New annual ceremony menu, reachable from Home/More and daily Panjika, with year/category filters. Optional string fields in existing dated import rows: `অমৃতযোগ`, `মাহেন্দ্রযোগ`, `বিবাহ`, `অন্নপ্রাশন`, `গৃহপ্রবেশ`, `যাত্রা বিচার`, `দিকশূল`. Existing required `বাংলা তারিখ` and `উৎস` remain. These fields are shown in daily report/PDF/share and annual list with source; no ceremony dates are automatically declared or supplied. Only import data you are authorized to reuse and verify local applicability.
+- Taller home widgets show approximate nakshatra and tithi end as well as tithi. Smaller widgets retain compact layout.
+- PAC Bengali date coverage unchanged (2026-04-15 through 2027-04-13). No new verified festival or ceremony dataset. No third-party APK data or source used.
+- Pure Kotlin smoke tests passed (7,300 city/date cases including compact tithi label checks; 29,200 transition results; 23,980 traditional time bands). These check availability, bounds and label consistency, not accuracy against an authoritative almanac. Android build, UI, import/PDF and device widget testing pending.
+
+## v4.2.0 — solar calendar extension
+- West Bengal dates: imported entries first, then PAC 2026–27 month starts (previous official coverage retained, 2026-04-15 through 2027-04-13), then independent estimated dates for civil years 2000–2050. The estimate uses the civil day after the approximate sidereal solar ingress. Special regional boundary conventions and higher precision ephemerides are not implemented; dates near boundaries can differ. Sources are distinguished per date and in the widget.
+- PAC month table: https://packolkata.imd.gov.in/panchang/en/regional-calendars
+- Solar rashi at selected-city sunrise and next/current civil-day ingress in IST, included in daily screen and exports; approximate, not a muhurta.
+- Bengali month seven-column grid, lunar highlights, separate imported panjika JSON backup and merge-only restore (existing dates retained, 16 MB restore limit; no calculated records exported). Existing diary/event backup unchanged.
+- Pure Kotlin tests: SolarCalendarTest and PanjikaSmokeTest passed. 18,628 dates, 612 month transitions, 612 ingress boundaries, 12 PAC month starts; previous 7,300 city/day, 29,200 change, and 23,980 band checks passed. These are internal consistency checks, not an external ephemeris accuracy benchmark. Full Android build, rendering and on-device backup/restore not tested here.
+
+## v4.3.0 — Offline Moon details
+- Selected-date moon phase at 12:00 IST, approximate illuminated percentage, eight symbolic phase icons (not actual sky orientation).
+- City-specific moonrise/moonset on the civil IST date; days without an event are shown explicitly. Flat sea-level horizon and standard refraction; terrain and weather may alter observation.
+- Moon details included in daily report, PDF and text sharing. Supported years 2000–2050.
+- Model references: https://stjarnhimlen.se/comp/ppcomp.html and https://aa.usno.navy.mil/faq/RST_defs . No third-party app database used.
+- `tests/MoonTimesTest.kt` validates 7,300 city/date cases in 2026–27. Android build and on-device test still required.
+- Amrit/Mahendra yoga and ceremony dates remain import-only; no unverified rules added. Bengali annual reminders and direction rules not changed.
+
+## v4.4.0 — Prayer countdown and optional reminders
+- Live next-prayer countdown on Home and Prayer screens; Fajr cutoff and Maghrib countdown on Ramadan screen. India/IST, saved city and selected method/school. The Ramadan countdown uses the actual current date, not the displayed historical year.
+- Existing prayer-cache keys and text are preserved. Missing or malformed data results in a prompt rather than invented timings. Fetch today and tomorrow together to support rollover.
+- Optional prayer reminders default OFF. Inexact Android alarms use cached times only and may be delayed; alerts more than 10 minutes late are suppressed. No new exact-alarm permission. Schedule on app resume, cache update, settings change and supported system broadcasts. Collect fresh timings regularly; this release does not automatically download prayer times in background.
+- JVM test: `kotlinc app/src/main/java/com/mrvisiontech/banglacalendar/PrayerCountdown.kt tests/PrayerCountdownTest.kt -include-runtime -d prayer-test.jar && java -jar prayer-test.jar`.
+- Android build, live API and device notification delivery are not verified here. Bengali annual reminders and traditional auspicious-time calculations remain pending.

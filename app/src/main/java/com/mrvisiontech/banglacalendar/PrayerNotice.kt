@@ -1,0 +1,49 @@
+package com.mrvisiontech.banglacalendar
+
+import android.app.*
+import android.content.*
+import android.os.Build
+import java.time.*
+
+/** Best-effort, opt-in reminders for cached times; no exact-alarm permission. */
+class PrayerNotice : BroadcastReceiver() {
+    companion object {
+        private const val CODE = 440
+        private const val ACTION = "com.mrvisiontech.banglacalendar.PRAYER_NOTICE"
+        private fun pending(c: Context, target: PrayerCountdown.Target? = null): PendingIntent {
+            val i = Intent(c, PrayerNotice::class.java).setAction(ACTION)
+            if (target != null) i.putExtra("at", target.at.toInstant().toEpochMilli()).putExtra("name", target.name)
+            return PendingIntent.getBroadcast(c, CODE, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        }
+        fun schedule(c: Context) {
+            val p = c.getSharedPreferences("calendar", Context.MODE_PRIVATE)
+            val alarm = c.getSystemService(AlarmManager::class.java)
+            alarm.cancel(pending(c))
+            if (!p.getBoolean("prayer_notice", false)) return
+            if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+            val city = p.getString("prayer_city", "Kolkata") ?: "Kolkata"
+            val target = PrayerCountdown.next(ZonedDateTime.now(PrayerCountdown.zone)) { d ->
+                p.getString(PrayerCountdown.key(city, d, p.getInt("prayer_method", 1), p.getInt("prayer_school", 1)), null)
+            } ?: return
+            alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, target.at.toInstant().toEpochMilli(), pending(c, target))
+        }
+    }
+    override fun onReceive(c: Context, intent: Intent) {
+        if (intent.action != ACTION) { schedule(c); return }
+        val p = c.getSharedPreferences("calendar", Context.MODE_PRIVATE)
+        val at = intent.getLongExtra("at", 0L)
+        val name = intent.getStringExtra("name").orEmpty()
+        val delay = System.currentTimeMillis() - at
+        if (p.getBoolean("prayer_notice", false) && name in PrayerCountdown.prayers && delay in 0L..600000L &&
+            (Build.VERSION.SDK_INT < 33 || c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED)) {
+            val nm = c.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel("prayer_times", "নামাজের সময়", NotificationManager.IMPORTANCE_DEFAULT))
+            val open = PendingIntent.getActivity(c, CODE, Intent(c, MainActivity::class.java).putExtra("open_prayer", true), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            val city = p.getString("prayer_city", "Kolkata") ?: "Kolkata"
+            val time = Instant.ofEpochMilli(at).atZone(PrayerCountdown.zone).toLocalTime().toString()
+            nm.notify(CODE, Notification.Builder(c, "prayer_times").setSmallIcon(android.R.drawable.ic_dialog_info)
+                .setContentTitle("$name • নামাজের সময়").setContentText("$city • $time IST • স্থানীয় সময় যাচাই করুন").setContentIntent(open).setAutoCancel(true).build())
+        }
+        schedule(c)
+    }
+}
