@@ -191,3 +191,6 @@ Additional UI and notification translations, mode switch cancels visible prayer 
 - Hide prayer location shortcut in Hindu mode.
 - Pin AppCompat 1.7.0 for SDK 35 compatibility; preserve signing and application ID.
 - Full Android build and device testing required.
+
+### v5.3.1
+- Fix Toast Context inside AlertDialog.Builder in choosePanjikaCity; preserve signing and application ID.
