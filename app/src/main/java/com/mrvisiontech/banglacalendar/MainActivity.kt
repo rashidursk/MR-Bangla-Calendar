@@ -485,7 +485,7 @@ class MainActivity : AppCompatActivity() {
     "সেটিংস • ইসলামিক" -> {settingRow("নামাজের গণনাপদ্ধতি ও আসর","Calculation Method • Hanafi / Shafi"){prayerSettings()};settingRow("নামাজের সময়","GPS, গ্রাম ও অফলাইন সময়সূচি"){go("নামাজের সময়")};settingRow("কিবলা","স্বয়ংক্রিয় লোকেশন ও লাইভ কম্পাস"){go("কিবলা")}}
     "সেটিংস • ডেটা ও ব্যাকআপ" -> {settingRow("পঞ্জিকা আপডেট উৎস"){syncDialog()};settingRow("স্বয়ংক্রিয় পঞ্জিকা আপডেট: "+if(prefs.getBoolean("auto_sync",false)) "ON" else "OFF"){prefs.edit().putBoolean("auto_sync",!prefs.getBoolean("auto_sync",false)).apply();DataSync.schedule(this);render()};label("সর্বশেষ Sync: "+(prefs.getString("sync_status","এখনও হয়নি") ?: ""),14f);settingRow("পঞ্জিকা Backup"){panjikaBackup.launch("MR-Panjika-backup.json")};settingRow("পঞ্জিকা Restore (পুরোনো তথ্য রেখে)"){panjikaRestore.launch(arrayOf("application/json","text/plain"))};settingRow("ডায়েরি ও ইভেন্ট Backup"){backupOut.launch("MR-Calendar-backup.json")};settingRow("Backup Restore"){backupIn.launch(arrayOf("application/json","text/plain"))};settingRow("পঞ্জিকা JSON আমদানি"){panjikaImport.launch(arrayOf("application/json","text/plain"))};settingRow("পঞ্জিকা ডেটা Coverage"){coverageDialog()};settingRow("সরকারি পঞ্চাঙ্গ • PAC"){openSource("https://packolkata.imd.gov.in/")}}
 
-    "About App" -> {root.addView(ImageView(this).apply{setImageResource(R.drawable.calendar_icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(-1,dp(160)));label("MR Bangla Calendar v5.1.0\nDeveloped by MR VisionTech\nOffline • No Ads",20f).apply{gravity=Gravity.CENTER;background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)};label("বাংলা, ইংরেজি ও হিজরি ক্যালেন্ডার\nব্যক্তিগত ডায়েরি • রিমাইন্ডার • PDF",16f);label("তথ্যসূত্র: PAC • সৌর গণনা\nপশ্চিমবঙ্গের পঞ্জিকা যাচাইাধীন।",14f)}
+    "About App" -> {root.addView(ImageView(this).apply{setImageResource(R.drawable.calendar_icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(-1,dp(160)));label("MR Bangla Calendar v5.1.1\nDeveloped by MR VisionTech\nOffline • No Ads",20f).apply{gravity=Gravity.CENTER;background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)};label("বাংলা, ইংরেজি ও হিজরি ক্যালেন্ডার\nব্যক্তিগত ডায়েরি • রিমাইন্ডার • PDF",16f);label("তথ্যসূত্র: PAC • সৌর গণনা\nপশ্চিমবঙ্গের পঞ্জিকা যাচাইাধীন।",14f)}
     else -> label("$page\nযাচাইকৃত তথ্য এখনও যুক্ত হয়নি।",20f)
    };return
   }
@@ -531,7 +531,7 @@ class MainActivity : AppCompatActivity() {
   button("মাসিক ক্যালেন্ডার PDF"){exportMonth=month;pdfOut.launch("MR-Calendar-$month.pdf")}
   button("নির্বাচিত তারিখ শেয়ার"){val intent=android.content.Intent(android.content.Intent.ACTION_SEND).apply{type="text/plain";putExtra(android.content.Intent.EXTRA_TEXT,"${dateText(selected)}\n${regionalDate(selected)}\n${regionLabel()}\n${hijri(selected)}")};startActivity(android.content.Intent.createChooser(intent,"তারিখ শেয়ার"))}
   
-  label("MR VisionTech • v5.1.0\nOffline • No Ads",13f)
+  label("MR VisionTech • v5.1.1\nOffline • No Ads",13f)
  }
  private fun coverageDialog(){
   val data=runCatching{org.json.JSONObject(prefs.getString("panjika_import","{}") ?: "{}")}.getOrElse{org.json.JSONObject()}

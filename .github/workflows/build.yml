@@ -21,8 +21,38 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle :app:assembleDebug --stacktrace
+      - name: Restore permanent signing key
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.MR_CALENDAR_KEYSTORE }}
+          MR_CALENDAR_SIGNING_PASSWORD: ${{ secrets.MR_CALENDAR_SIGNING_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$KEYSTORE_B64" || -z "$MR_CALENDAR_SIGNING_PASSWORD" ]]; then
+            echo "::error::Permanent signing secrets missing. Run bash scripts/setup-signing.sh in Termux first."
+            exit 1
+          fi
+          umask 077
+          key="$RUNNER_TEMP/mr-calendar.p12"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$key"
+          keytool -list -storetype PKCS12 -keystore "$key" -alias mr-calendar -storepass:env MR_CALENDAR_SIGNING_PASSWORD >/dev/null
+          echo "MR_CALENDAR_KEYSTORE_PATH=$key" >> "$GITHUB_ENV"
+      - name: Build signed release APK
+        env:
+          MR_CALENDAR_SIGNING_PASSWORD: ${{ secrets.MR_CALENDAR_SIGNING_PASSWORD }}
+        run: gradle :app:assembleRelease --stacktrace
+      - name: Verify APK signature
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=app/build/outputs/apk/release/app-release.apk
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: MR-Bangla-Calendar-v5.1.0
-          path: app/build/outputs/apk/debug/*.apk
+          name: MR-Bangla-Calendar-v5.1.1
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
+      - name: Remove temporary signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/mr-calendar.p12"

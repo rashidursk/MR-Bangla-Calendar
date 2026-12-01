@@ -1,6 +1,24 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android { namespace 'com.mrvisiontech.banglacalendar'; compileSdk 35
- defaultConfig { applicationId 'com.mrvisiontech.banglacalendar'; minSdk 26; targetSdk 35; versionCode 51; versionName '5.1.0' }
+ defaultConfig { applicationId 'com.mrvisiontech.banglacalendar'; minSdk 26; targetSdk 35; versionCode 52; versionName '5.1.1' }
+ // Release signing is injected by CI; never put private keys in source control.
+ signingConfigs {
+  release {
+   def keyPath = System.getenv('MR_CALENDAR_KEYSTORE_PATH')
+   if (keyPath) {
+    storeFile file(keyPath)
+    storePassword System.getenv('MR_CALENDAR_SIGNING_PASSWORD')
+    keyAlias 'mr-calendar'
+    keyPassword System.getenv('MR_CALENDAR_SIGNING_PASSWORD')
+    storeType 'PKCS12'
+   }
+  }
+ }
+ buildTypes {
+  release {
+   if (System.getenv('MR_CALENDAR_KEYSTORE_PATH')) signingConfig signingConfigs.release
+  }
+ }
  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
  kotlinOptions { jvmTarget = '17' }
 }
