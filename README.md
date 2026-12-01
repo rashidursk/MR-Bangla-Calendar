@@ -194,3 +194,6 @@ Additional UI and notification translations, mode switch cancels visible prayer 
 
 ### v5.3.1
 - Fix Toast Context inside AlertDialog.Builder in choosePanjikaCity; preserve signing and application ID.
+
+### v5.4.0
+Six native dashboard presets plus original; choose Settings > Dashboard. Presets use live existing data, no mockup times. Existing preferences retained. Android build/device testing pending.

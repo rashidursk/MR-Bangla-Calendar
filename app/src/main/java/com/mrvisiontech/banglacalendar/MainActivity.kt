@@ -199,11 +199,15 @@ class MainActivity : AppCompatActivity() {
   val changedPage = lastRenderedPage != page
   lastRenderedPage = page
   CalendarWidget.refreshIfChanged(this)
-  val dark = resources.configuration.uiMode and 48 == 32
+  val style = if(page=="হোম") prefs.getInt("dashboard_style",0).coerceIn(0,6).let{if(it==5 && !islamic())0 else it} else 0
+  val colors = intArrayOf(accent,0xff00695c.toInt(),0xff4338ca.toInt(),0xffb91c1c.toInt(),0xff07549b.toInt(),0xff07523c.toInt(),0xff087e9b.toInt())
+  val homeAccent=colors[style]
+  val dark = style==6 || resources.configuration.uiMode and 48 == 32
   val black = dark && prefs.getBoolean("amoled",false)
   val fg=if(dark) Color.WHITE else Color.rgb(22,45,48)
-  val root=LinearLayout(this).apply {orientation=1;setPadding(dp(16),dp(4),dp(16),dp(16));setBackgroundColor(if(black)Color.BLACK else if(dark)0xff121b24.toInt() else 0xffeff7f5.toInt())}
-  val shell=LinearLayout(this).apply{orientation=1;setBackgroundColor(if(black)Color.BLACK else if(dark)0xff121b24.toInt() else 0xffeff7f5.toInt())}
+  val homeBackground=if(black) Color.BLACK else if(dark) 0xff101d2b.toInt() else if(style==0) 0xffeff7f5.toInt() else tint(homeAccent,Color.WHITE,0.94f)
+  val root=LinearLayout(this).apply {orientation=1;setPadding(dp(16),dp(4),dp(16),dp(16));setBackgroundColor(homeBackground)}
+  val shell=LinearLayout(this).apply{orientation=1;setBackgroundColor(homeBackground)}
   window.statusBarColor=Color.TRANSPARENT; window.navigationBarColor=Color.TRANSPARENT
   androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window,false)
   androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply {isAppearanceLightStatusBars=!dark;isAppearanceLightNavigationBars=!dark}
@@ -248,9 +252,9 @@ class MainActivity : AppCompatActivity() {
    when(page){
     "হোম","আরও" -> {
      if(page=="হোম") {
-      val today=LocalDate.now();val hero=LinearLayout(this).apply{orientation=1;background=gradient(accent,24);setPadding(dp(14),dp(12),dp(14),dp(12))};root.addView(hero,LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,dp(4),0,dp(10))})
+      val today=LocalDate.now();val hero=LinearLayout(this).apply{orientation=1;background=if(style==0) gradient(accent,24) else GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(homeAccent,when(style){2->0xffa21caf.toInt();3->0xffb45309.toInt();5->0xff153e2c.toInt();6->0xff101d2b.toInt();else->tint(homeAccent,Color.BLACK,0.35f)})).apply{cornerRadius=dp(24).toFloat();if(style==5 || style==6)setStroke(dp(1),0xffd4af69.toInt())};setPadding(dp(14),dp(12),dp(14),dp(12))};root.addView(hero,LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,dp(4),0,dp(10))})
       label("আজ • ${dateText(today)}",15f,hero).setTextColor(Color.WHITE)
-      label(regionalDate(today),28f,hero).setTextColor(Color.WHITE)
+      label(regionalDate(today),if(style==3 || style==5)32f else 28f,hero).setTextColor(Color.WHITE)
       label(regionLabel(today)+(if(islamic() && prefs.getBoolean("home_hijri",true)) " • ${hijri(today)}" else ""),14f,hero).setTextColor(Color.WHITE)
       val city=panjikaCity();val tithi=if(prefs.getBoolean("home_tithi",true)) AstroPanjika.summary(today,city).firstOrNull{it.startsWith("তিথি:")}.orEmpty() else ""
       if(tithi.isNotBlank())label("$tithi • ${city.name} (আনু.)",14f,hero).setTextColor(Color.WHITE)
@@ -259,13 +263,25 @@ class MainActivity : AppCompatActivity() {
      if(page=="আরও"){label("সব পরিষেবা",22f);menuGroups(root)}else{
       if(prefs.getBoolean("home_quick",true)){
       label("প্রয়োজনীয় পরিষেবা",19f)
-      val quick=listOf("ক্যালেন্ডার" to R.drawable.nav_1,"পঞ্জিকা" to R.drawable.nav_2,"উৎসব ও ছুটি" to R.drawable.nav_9,"নামাজের সময়" to R.drawable.nav_10,"কিবলা" to R.drawable.nav_10,"রিমাইন্ডার" to R.drawable.nav_8)
-      for(group in quick.filter{islamic() || it.first !in islamicPages}.chunked(3)){val r=LinearLayout(this);root.addView(r);for((item,icon) in group){r.addView(LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;setPadding(dp(4),dp(8),dp(4),dp(8));background=rounded(surface,16);contentDescription=tr(item);addView(ImageView(this@MainActivity).apply{setImageResource(icon);setColorFilter(Color.WHITE);setPadding(dp(9),dp(9),dp(9),dp(9));background=rounded(accent,12)},LinearLayout.LayoutParams(dp(38),dp(38)));addView(TextView(this@MainActivity).apply{text=tr(item);textSize=13f;gravity=Gravity.CENTER;setTextColor(fg);setPadding(0,dp(6),0,0)});setOnClickListener{go(item)}},LinearLayout.LayoutParams(0,dp(90),1f).apply{setMargins(dp(3),dp(3),dp(3),dp(3))})}}
+      val quick=listOf("ক্যালেন্ডার" to R.drawable.nav_1,"পঞ্জিকা" to R.drawable.nav_2,"উৎসব ও ছুটি" to R.drawable.nav_9,"নামাজের সময়" to R.drawable.nav_10,"কিবলা" to R.drawable.dashboard_compass,"রিমাইন্ডার" to R.drawable.nav_8) + (if(style in listOf(1,2,4,5,6)) listOf("হিজরি" to R.drawable.nav_4,"রমজান ক্যালেন্ডার" to R.drawable.nav_4,"ডায়েরি" to R.drawable.nav_7,"Date Converter" to R.drawable.nav_5) else emptyList())
+      val columns=when(style){1,2,6->4;3->2;else->3}
+      val tileColors=intArrayOf(0xff1262a3.toInt(),0xff7938a9.toInt(),0xffba285c.toInt(),0xff087f68.toInt(),0xff1666b4.toInt(),0xffb65b13.toInt())
+      val visible=quick.filter{islamic() || it.first !in islamicPages}
+      for(group in visible.chunked(columns)){
+       val r=LinearLayout(this);root.addView(r)
+       for((item,icon) in group){
+        val tileColor=if(style in listOf(2,3,4,6))tileColors[quick.indexOfFirst{it.first==item}%tileColors.size] else homeAccent
+        val tile=LinearLayout(this).apply{orientation=if(style==3)0 else 1;gravity=Gravity.CENTER;setPadding(dp(5),dp(8),dp(5),dp(8));background=if(style==0)rounded(surface,16) else GradientDrawable().apply{setColor(if(dark)0xff203347.toInt() else tint(tileColor,Color.WHITE,0.94f));cornerRadius=dp(18).toFloat();setStroke(dp(1),if(dark)tint(tileColor,Color.WHITE,0.25f) else tint(tileColor,Color.WHITE,0.82f))};contentDescription=tr(item);isFocusable=true
+         addView(ImageView(this@MainActivity).apply{setImageResource(icon);setColorFilter(if(style==1 || style==5)tileColor else Color.WHITE);setPadding(dp(8),dp(8),dp(8),dp(8));background=if(style==1 || style==5)rounded(tint(tileColor,Color.WHITE,0.88f),12) else gradient(tileColor,12)},LinearLayout.LayoutParams(dp(38),dp(38)))
+         addView(TextView(this@MainActivity).apply{text=tr(item);textSize=if(columns==4)12f else 13f;gravity=Gravity.CENTER;setTextColor(fg);setPadding(dp(3),dp(5),dp(3),0)},if(style==3)LinearLayout.LayoutParams(0,-2,1f) else LinearLayout.LayoutParams(-1,-2));setOnClickListener{go(item)}}
+        r.addView(tile,LinearLayout.LayoutParams(0,dp(if(style==3)76 else if(style==0)90 else 100),1f).apply{setMargins(dp(3),dp(4),dp(3),dp(4))})
+       };repeat(columns-group.size){r.addView(android.view.View(this),LinearLayout.LayoutParams(0,1,1f))}
+      }
       }
       settingRow("সব পরিষেবা দেখুন",if(islamic()) "বাংলা মাস, হিজরি, ডায়েরি ও অন্যান্য টুলস" else "বাংলা মাস, ডায়েরি ও অন্যান্য টুলস",icon=R.drawable.nav_3){go("আরও")}
      }
      if(page=="হোম") {
-      if(islamic() && prefs.getBoolean("home_prayer",true)){val prayerCard=panel();label("নামাজের সময় • লাইভ",15f,prayerCard).apply{setTextColor(if(dark)fg else accent);setTypeface(typeface,android.graphics.Typeface.BOLD)};attachPrayerCountdown(label("",18f,prayerCard).apply{minimumHeight=dp(72);isFocusable=true;setOnClickListener{selected=LocalDate.now(PrayerCountdown.zone);go("নামাজের সময়")}})}
+      if(islamic() && prefs.getBoolean("home_prayer",true)){val prayerCard=panel();if(style!=0)prayerCard.background=rounded(if(dark)0xff203347.toInt() else tint(homeAccent,Color.WHITE,0.90f),22);label("নামাজের সময় • লাইভ",15f,prayerCard).apply{setTextColor(if(dark)fg else homeAccent);setTypeface(typeface,android.graphics.Typeface.BOLD)};attachPrayerCountdown(label("",18f,prayerCard).apply{minimumHeight=dp(72);isFocusable=true;setOnClickListener{selected=LocalDate.now(PrayerCountdown.zone);go("নামাজের সময়")}})}
       if(prefs.getBoolean("home_festivals",true)){
       label("আসন্ন উৎসব ও বিশেষ দিন",19f)
       for((d,name) in upcomingDays()) {
@@ -487,8 +503,12 @@ class MainActivity : AppCompatActivity() {
     }
     "সেটিংস • ড্যাশবোর্ড" -> {
      label("নিজের মতো হোম স্ক্রিন",20f);label("মূল বাংলা তারিখ ও সব পরিষেবার লিংক সব সময় থাকবে।",14f)
+     val presetNames=arrayOf("Classic (Original)","Minimal Teal","Modern Gradient","Festive Colorful","Royal Material","Islamic Elegant","Dark Premium")
+     val presetColors=intArrayOf(accent,0xff00695c.toInt(),0xff4338ca.toInt(),0xffb91c1c.toInt(),0xff07549b.toInt(),0xff07523c.toInt(),0xff087e9b.toInt())
+     val presets=panel();label(if(prefs.getString("language","bn")=="en") "Dashboard Style" else "ড্যাশবোর্ড ডিজাইন",19f,presets)
+     for(i in presetNames.indices){if(i==5 && !islamic())continue;val chosen=prefs.getInt("dashboard_style",0)==i;val preview=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;setPadding(dp(8),dp(8),dp(8),dp(8));isFocusable=true;setOnClickListener{prefs.edit().putInt("dashboard_style",i).apply();go("হোম")}};presets.addView(preview,LinearLayout.LayoutParams(-1,-2));val sample=LinearLayout(this).apply{orientation=1;background=rounded(tint(presetColors[i],Color.WHITE,0.90f),8);setPadding(dp(4),dp(4),dp(4),dp(4))};preview.addView(sample,LinearLayout.LayoutParams(dp(76),dp(54)));sample.addView(android.view.View(this).apply{background=gradient(presetColors[i],5)},LinearLayout.LayoutParams(-1,dp(20)));val mini=LinearLayout(this);sample.addView(mini);repeat(if(i==3)2 else if(i in listOf(1,2,6))4 else 3){mini.addView(android.view.View(this).apply{background=rounded(presetColors[i],3)},LinearLayout.LayoutParams(0,dp(14),1f).apply{setMargins(dp(2),dp(5),dp(2),0)})};val name=TextView(this).apply{text=(if(chosen)"✓  " else "")+presetNames[i];textSize=16f;setTextColor(fg);setPadding(dp(12),0,0,0)};preview.addView(name,LinearLayout.LayoutParams(0,-2,1f))}
      val card=panel();for((key,title) in DisplayOptions.home.filter{islamic() || it.first !in listOf("home_hijri","home_prayer")})toggleRow(title,"",key,card)
-     button("ডিফল্ট বিন্যাস ফিরিয়ে আনুন"){val e=prefs.edit();DisplayOptions.home.forEach{e.remove(it.first)};e.apply();render()}
+     button("ডিফল্ট বিন্যাস ফিরিয়ে আনুন"){val e=prefs.edit();DisplayOptions.home.forEach{e.remove(it.first)};e.remove("dashboard_style");e.apply();render()}
      button("হোম স্ক্রিন দেখুন"){go("হোম")}
     }
     "সেটিংস • উইজেট" -> {
@@ -503,7 +523,7 @@ class MainActivity : AppCompatActivity() {
     "সেটিংস • ইসলামিক" -> {settingRow("নামাজের গণনাপদ্ধতি ও আসর","Calculation Method • Hanafi / Shafi"){prayerSettings()};settingRow("নামাজের সময়","GPS, গ্রাম ও অফলাইন সময়সূচি"){go("নামাজের সময়")};settingRow("কিবলা","স্বয়ংক্রিয় লোকেশন ও লাইভ কম্পাস"){go("কিবলা")}}
     "সেটিংস • ডেটা ও ব্যাকআপ" -> {settingRow("পঞ্জিকা আপডেট উৎস"){syncDialog()};settingRow("স্বয়ংক্রিয় পঞ্জিকা আপডেট: "+if(prefs.getBoolean("auto_sync",false)) "ON" else "OFF"){prefs.edit().putBoolean("auto_sync",!prefs.getBoolean("auto_sync",false)).apply();DataSync.schedule(this);render()};label("সর্বশেষ Sync: "+(prefs.getString("sync_status","এখনও হয়নি") ?: ""),14f);settingRow("পঞ্জিকা Backup"){panjikaBackup.launch("MR-Panjika-backup.json")};settingRow("পঞ্জিকা Restore (পুরোনো তথ্য রেখে)"){panjikaRestore.launch(arrayOf("application/json","text/plain"))};settingRow("ডায়েরি ও ইভেন্ট Backup"){backupOut.launch("MR-Calendar-backup.json")};settingRow("Backup Restore"){backupIn.launch(arrayOf("application/json","text/plain"))};settingRow("পঞ্জিকা JSON আমদানি"){panjikaImport.launch(arrayOf("application/json","text/plain"))};settingRow("পঞ্জিকা ডেটা Coverage"){coverageDialog()};settingRow("সরকারি পঞ্চাঙ্গ • PAC"){openSource("https://packolkata.imd.gov.in/")}}
 
-    "About App" -> {root.addView(ImageView(this).apply{setImageResource(R.mipmap.ic_launcher);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(-1,dp(160)));label("MR Bangla Calendar v5.3.1\nDeveloped by MR VisionTech\nOffline • No Ads",20f).apply{gravity=Gravity.CENTER;background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)};label((if(islamic()) "বাংলা, ইংরেজি ও হিজরি ক্যালেন্ডার" else "বাংলা ও ইংরেজি ক্যালেন্ডার")+"\nব্যক্তিগত ডায়েরি • রিমাইন্ডার • PDF",16f);label("তথ্যসূত্র: PAC • সৌর গণনা\nপশ্চিমবঙ্গের পঞ্জিকা যাচাইাধীন।",14f);val developer=panel();label("Developer Profile",20f,developer);label("Rashidur Rahman • MR VisionTech",18f,developer);settingRow("+91 9153330300","Mobile",developer){runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL,android.net.Uri.parse("tel:+919153330300")))}};settingRow("me@rashidur.com","Email",developer){runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO,android.net.Uri.parse("mailto:me@rashidur.com")))}}}
+    "About App" -> {root.addView(ImageView(this).apply{setImageResource(R.mipmap.ic_launcher);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(-1,dp(160)));label("MR Bangla Calendar v5.4.0\nDeveloped by MR VisionTech\nOffline • No Ads",20f).apply{gravity=Gravity.CENTER;background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)};label((if(islamic()) "বাংলা, ইংরেজি ও হিজরি ক্যালেন্ডার" else "বাংলা ও ইংরেজি ক্যালেন্ডার")+"\nব্যক্তিগত ডায়েরি • রিমাইন্ডার • PDF",16f);label("তথ্যসূত্র: PAC • সৌর গণনা\nপশ্চিমবঙ্গের পঞ্জিকা যাচাইাধীন।",14f);val developer=panel();label("Developer Profile",20f,developer);label("Rashidur Rahman • MR VisionTech",18f,developer);settingRow("+91 9153330300","Mobile",developer){runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL,android.net.Uri.parse("tel:+919153330300")))}};settingRow("me@rashidur.com","Email",developer){runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO,android.net.Uri.parse("mailto:me@rashidur.com")))}}}
     else -> label("$page\nযাচাইকৃত তথ্য এখনও যুক্ত হয়নি।",20f)
    };return
   }
