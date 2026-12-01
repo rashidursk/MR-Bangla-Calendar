@@ -32,6 +32,6 @@ class QiblaCompass(context: Context, private val fg:Int, private val accent:Int)
   paint.color=fg;paint.style=Paint.Style.STROKE;paint.strokeWidth=3f;c.drawCircle(x,y,r,paint);paint.style=Paint.Style.FILL;paint.textAlign=Paint.Align.CENTER;paint.textSize=14*resources.displayMetrics.scaledDensity
   val h=heading;val t=target
   if(h!=null && t!=null){val trueHeading=(h+declination+360)%360;val delta=(t-trueHeading+360)%360;c.save();c.rotate(delta,x,y);paint.color=accent;val arrow=Path();arrow.moveTo(x,y-r*.85f);arrow.lineTo(x-r*.18f,y+r*.15f);arrow.lineTo(x,y);arrow.lineTo(x+r*.18f,y+r*.15f);arrow.close();c.drawPath(arrow,paint);c.restore();paint.color=fg;c.drawText(String.format(java.util.Locale.US,"Qibla %.1f° | Heading %.1f°",t,trueHeading),x,height*.86f,paint)}
-  paint.color=fg;c.drawText(when{sensor==null->"Compass sensor unavailable";t==null->"Enter coordinates first";h==null->"Waiting for sensor";accuracy<2->"Low accuracy: calibrate compass";else->"Keep phone flat"},x,height*.97f,paint)
+  paint.color=fg;c.drawText(when{sensor==null->"Compass sensor unavailable";t==null->"Waiting for location";h==null->"Waiting for sensor";accuracy<2->"Low accuracy: calibrate compass";else->"Keep phone flat"},x,height*.97f,paint)
  }
 }

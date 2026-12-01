@@ -1,0 +1,46 @@
+package com.mrvisiontech.banglacalendar
+
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+
+/** Foreground-only one-shot lookup. No network upload or persisted GPS coordinates. */
+class QiblaLocation(private val context:Context) {
+ private val manager=context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+ private val handler=Handler(Looper.getMainLooper())
+ private var listener:LocationListener?=null
+ private var timeout:Runnable?=null
+ private var generation=0
+ fun permitted()=context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED || context.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION)==PackageManager.PERMISSION_GRANTED
+ fun cancel(){generation++;listener?.let{runCatching{manager.removeUpdates(it)}};listener=null;timeout?.let{handler.removeCallbacks(it)};timeout=null}
+ @Suppress("MissingPermission")
+ fun start(onLocation:(Location)->Unit,onStatus:(String)->Unit){
+  cancel();val token=generation
+  if(!permitted()){onStatus("লোকেশন অনুমতি প্রয়োজন");return}
+  val fine=context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION)==PackageManager.PERMISSION_GRANTED
+  val providers=listOf(LocationManager.GPS_PROVIDER,LocationManager.NETWORK_PROVIDER).filter{(fine || it!=LocationManager.GPS_PROVIDER) && runCatching{manager.isProviderEnabled(it)}.getOrDefault(false)}
+  if(providers.isEmpty()){onStatus("লোকেশন চালু করুন অথবা শহর নির্বাচন করুন");return}
+  val cached=providers.mapNotNull{runCatching{manager.getLastKnownLocation(it)}.getOrNull()}.filter{val age=SystemClock.elapsedRealtimeNanos()-it.elapsedRealtimeNanos;age in 0L..900_000_000_000L}.minByOrNull{it.accuracy}
+  if(cached!=null)onLocation(cached)
+  onStatus(if(cached==null)"বর্তমান লোকেশন খোঁজা হচ্ছে…" else "সাম্প্রতিক লোকেশন ব্যবহার হচ্ছে; নতুন অবস্থান খোঁজা হচ্ছে…")
+  val cb=object:LocationListener{
+   override fun onLocationChanged(location:Location){if(token!=generation)return;cancel();onLocation(location);onStatus("বর্তমান লোকেশন পাওয়া গেছে")}
+   override fun onProviderEnabled(provider:String){}
+   override fun onProviderDisabled(provider:String){}
+   override fun onStatusChanged(provider:String?,status:Int,extras:Bundle?){}
+  }
+  listener=cb
+  var started=false
+  for(provider in providers)if(runCatching{manager.requestLocationUpdates(provider,0L,0f,cb,Looper.getMainLooper())}.isSuccess)started=true
+  if(!started){cancel();onStatus(if(cached!=null)"সাম্প্রতিক লোকেশন ব্যবহৃত" else "লোকেশন পাওয়া যায়নি; শহর নির্বাচন করুন");return}
+  val task=Runnable{if(token==generation){cancel();onStatus(if(cached!=null)"সাম্প্রতিক লোকেশন ব্যবহৃত" else "লোকেশন পাওয়া যায়নি; আবার চেষ্টা করুন বা শহর নির্বাচন করুন")}}
+  timeout=task;handler.postDelayed(task,25000L)
+ }
+}
