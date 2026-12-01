@@ -8,11 +8,11 @@ import android.widget.RemoteViews
 import java.time.LocalDate
 class CalendarWidget: AppWidgetProvider(){
  companion object {
-  private data class Snapshot(val day:LocalDate,val wb:Boolean,val city:Int,val imported:String?,val options:List<Boolean>)
+  private data class Snapshot(val day:LocalDate,val wb:Boolean,val city:Int,val geo:String?,val imported:String?,val options:List<Boolean>)
   private var lastSnapshot:Snapshot?=null
   fun refreshIfChanged(context:Context){
    val prefs=context.getSharedPreferences("calendar",Context.MODE_PRIVATE)
-   val snapshot=Snapshot(LocalDate.now(),prefs.getBoolean("west_bengal",true),prefs.getInt("panjika_city",0),prefs.getString("panjika_import","{}"),DisplayOptions.widget.map{prefs.getBoolean(it.first,true)})
+   val snapshot=Snapshot(LocalDate.now(),prefs.getBoolean("west_bengal",true),prefs.getInt("panjika_city",0),if(prefs.getBoolean("panjika_use_prayer_geo",false))GeoPrayerStore.place(prefs)?.let{"${it.name}:${it.lat}:${it.lon}"} else null,prefs.getString("panjika_import","{}"),DisplayOptions.widget.map{prefs.getBoolean(it.first,true)})
    if(snapshot!=lastSnapshot){refresh(context);lastSnapshot=snapshot}
   }
   fun refresh(context:Context){val manager=AppWidgetManager.getInstance(context);val ids=manager.getAppWidgetIds(android.content.ComponentName(context,CalendarWidget::class.java));if(ids.isNotEmpty())CalendarWidget().onUpdate(context,manager,ids)} }
@@ -27,7 +27,7 @@ class CalendarWidget: AppWidgetProvider(){
   val wb=prefs.getBoolean("west_bengal",true)
   val imported=runCatching{org.json.JSONObject(prefs.getString("panjika_import","{}") ?: "{}").optJSONObject(d.toString())?.optString("বাংলা তারিখ")}.getOrNull()
   val display=if(wb) imported?.takeIf{it.isNotBlank()} ?: BundledPanjika.entry(d)?.optString("বাংলা তারিখ") ?: "তথ্য নেই" else "${bn(days+1)} ${names[m]} ${bn(y-593)}"
-  val city=SolarTimes.cities[prefs.getInt("panjika_city",0).coerceIn(0,SolarTimes.cities.lastIndex)]
+  val city=if(prefs.getBoolean("panjika_use_prayer_geo",false))GeoPrayerStore.place(prefs)?.let{SolarTimes.City(it.name,it.lat,it.lon)} ?: SolarTimes.cities[0] else SolarTimes.cities[prefs.getInt("panjika_city",0).coerceIn(0,SolarTimes.cities.lastIndex)]
   val showTithi=prefs.getBoolean("widget_tithi",true);val showStar=prefs.getBoolean("widget_star",true);val showEnd=prefs.getBoolean("widget_end",true)
   val heights=ids.associateWith{manager.getAppWidgetOptions(it).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT,0)}
   val details=if((showTithi && heights.values.any{it>=95}) || (showStar && heights.values.any{it>=165}))AstroPanjika.summary(d,city) else emptyList()

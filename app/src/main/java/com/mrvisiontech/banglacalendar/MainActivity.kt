@@ -114,8 +114,8 @@ class MainActivity : AppCompatActivity() {
   return "${bn(days+1)} ${bnMonths[m]} ${bn(startYear-593)}"
  }
  override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); dailyExportText=savedInstanceState?.getString("daily_export").orEmpty();exportMonth=runCatching{YearMonth.parse(savedInstanceState?.getString("export_month"))}.getOrDefault(exportMonth); page=savedInstanceState?.getString("page") ?: if(intent.getBooleanExtra("open_prayer",false)) "নামাজের সময়" else if(intent.getBooleanExtra("open_panjika",false)) "পঞ্জিকা" else "হোম";savedInstanceState?.let{state->selected=runCatching{LocalDate.parse(state.getString("selected"))}.getOrDefault(selected);month=runCatching{YearMonth.parse(state.getString("month"))}.getOrDefault(month);banglaMonthAnchor=runCatching{LocalDate.parse(state.getString("bangla_month"))}.getOrDefault(banglaMonthAnchor)};onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){override fun handleOnBackPressed(){if(page=="হোম"){isEnabled=false;onBackPressedDispatcher.onBackPressed();isEnabled=true}else{page=if(page.startsWith("সেটিংস •")) "সেটিংস" else if(page in listOf("চন্দ্রতিথি","পঞ্জিকা অনুসন্ধান")) "পঞ্জিকা" else if(page=="সেটিংস" || page=="About App") "আরও" else "হোম";render()}}}); AppCompatDelegate.setDefaultNightMode(prefs.getInt("theme",AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)); render(); ReminderReceiver.schedule(this); DataSync.schedule(this) }
- private fun panjikaCity()=SolarTimes.cities[prefs.getInt("panjika_city",0).coerceIn(0,SolarTimes.cities.lastIndex)]
- private fun choosePanjikaCity(){android.app.AlertDialog.Builder(this).setTitle("পঞ্জিকার শহর (IST)").setSingleChoiceItems(SolarTimes.cities.map{it.name}.toTypedArray(),prefs.getInt("panjika_city",0).coerceIn(0,SolarTimes.cities.lastIndex)){dialog,i->prefs.edit().putInt("panjika_city",i).apply();dialog.dismiss();render()}.setNegativeButton("বন্ধ",null).show()}
+ private fun panjikaCity()=if(prefs.getBoolean("panjika_use_prayer_geo",false))GeoPrayerStore.place(prefs)?.let{SolarTimes.City(it.name,it.lat,it.lon)} ?: SolarTimes.cities[0] else SolarTimes.cities[prefs.getInt("panjika_city",0).coerceIn(0,SolarTimes.cities.lastIndex)]
+ private fun choosePanjikaCity(){android.app.AlertDialog.Builder(this).setTitle("পঞ্জিকার শহর (IST)").setSingleChoiceItems(SolarTimes.cities.map{it.name}.toTypedArray(),prefs.getInt("panjika_city",0).coerceIn(0,SolarTimes.cities.lastIndex)){dialog,i->prefs.edit().putInt("panjika_city",i).putBoolean("panjika_use_prayer_geo",false).apply();dialog.dismiss();render()}.setNeutralButton("নামাজের অবস্থান"){_,_->if(GeoPrayerStore.place(prefs)!=null){prefs.edit().putBoolean("panjika_use_prayer_geo",true).apply();render()}else Toast.makeText(this,"প্রথমে নামাজের অবস্থান নির্বাচন করুন",Toast.LENGTH_SHORT).show()}.setNegativeButton("বন্ধ",null).show()}
  private fun dailyReport(d:LocalDate,city:SolarTimes.City):String = buildString {
   appendLine("দৈনিক পঞ্জিকা • ${dateText(d)}")
   appendLine("${regionalDate(d)} • ${regionLabel(d)}")
@@ -150,17 +150,17 @@ class MainActivity : AppCompatActivity() {
  private var prayerActive=false
  private val prayerViews=mutableListOf<Pair<TextView,Boolean>>()
  private val prayerTick=object:Runnable{override fun run(){if(!prayerActive || isDestroyed)return;updatePrayerViews();if(prayerViews.isNotEmpty())prayerHandler.postDelayed(this,1000)}}
- override fun onResume(){super.onResume();prayerActive=true;PrayerNotice.schedule(this);startPrayerTick();if(page=="কিবলা" && qiblaAuto && qiblaLocation.permitted())qiblaRefresh?.invoke()}
- override fun onPause(){qiblaLocation.cancel();prayerActive=false;prayerHandler.removeCallbacks(prayerTick);super.onPause()}
- override fun onDestroy(){manualSyncGeneration++;qiblaLocation.cancel();qiblaRefresh=null;qiblaStatus=null;prayerActive=false;prayerHandler.removeCallbacks(prayerTick);prayerViews.clear();super.onDestroy()}
- override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==44)PrayerNotice.schedule(this);if(requestCode==45 && page=="কিবলা"){if(qiblaLocation.permitted())qiblaRefresh?.invoke() else qiblaStatus?.text="লোকেশনের অনুমতি দেওয়া হয়নি; শহর নির্বাচন করুন অথবা আবার চেষ্টা করুন"}}
+ override fun onResume(){super.onResume();prayerActive=true;prayerGpsAttempted=false;if(page in listOf("হোম","নামাজের সময়","রমজান ক্যালেন্ডার") && GeoPrayerStore.auto(prefs) && prayerLocation.permitted())startPrayerGps(false);PrayerNotice.schedule(this);startPrayerTick();if(page=="কিবলা" && qiblaAuto && qiblaLocation.permitted())qiblaRefresh?.invoke()}
+ override fun onPause(){prayerLocation.cancel();qiblaLocation.cancel();prayerActive=false;prayerHandler.removeCallbacks(prayerTick);super.onPause()}
+ override fun onDestroy(){prayerLocation.cancel();placeSearchGeneration++;manualSyncGeneration++;qiblaLocation.cancel();qiblaRefresh=null;qiblaStatus=null;prayerActive=false;prayerHandler.removeCallbacks(prayerTick);prayerViews.clear();super.onDestroy()}
+ override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==44)PrayerNotice.schedule(this);if(requestCode==46){if(prayerLocation.permitted())startPrayerGps(false,true) else {prayerGpsStatus="লোকেশন অনুমতি নেই; সংরক্ষিত অবস্থান বা গ্রাম নির্বাচন করুন";if(page=="নামাজের সময়")render()}};if(requestCode==45 && page=="কিবলা"){if(qiblaLocation.permitted())qiblaRefresh?.invoke() else qiblaStatus?.text="লোকেশনের অনুমতি দেওয়া হয়নি; শহর নির্বাচন করুন অথবা আবার চেষ্টা করুন"}}
  private fun startPrayerTick(){prayerHandler.removeCallbacks(prayerTick);if(prayerViews.isNotEmpty()){updatePrayerViews();if(prayerActive)prayerHandler.postDelayed(prayerTick,1000)}}
  private fun updatePrayerViews(){
-  val now=java.time.ZonedDateTime.now(PrayerCountdown.zone);val city=prefs.getString("prayer_city","Kolkata") ?: "Kolkata"
+  val now=java.time.ZonedDateTime.now(PrayerCountdown.zone);val city=GeoPrayerStore.place(prefs)?.name ?: "লোকেশন নির্বাচন করুন"
   val cache=mutableMapOf<LocalDate,String?>()
-  fun read(d:LocalDate):String? {if(!cache.containsKey(d))cache[d]=prefs.getString(prayerKey(city,d),null);return cache[d]}
+  fun read(d:LocalDate):String? {if(!cache.containsKey(d))cache[d]=GeoPrayerStore.text(prefs,d);return cache[d]}
   fun line(title:String,names:List<String>):String {
-   val target=PrayerCountdown.next(now,names,::read) ?: return "$title: সময় সংগ্রহ করুন"
+   val target=PrayerCountdown.next(now,names,::read) ?: return "$title: লোকেশন বা গণনার তথ্য যাচাই করুন"
    val day=if(target.at.toLocalDate()==now.toLocalDate()) "আজ" else "আগামীকাল"
    return "$title • ${target.name} ($day ${target.at.toLocalTime()})\n${PrayerCountdown.remaining(now,target)}"
   }
@@ -346,20 +346,17 @@ class MainActivity : AppCompatActivity() {
      label("রমজান • গণনাভিত্তিক হিজরি তারিখ",24f)
      val offset=prefs.getInt("hijri_offset",0).toLong()
      val hy=java.time.chrono.HijrahDate.from(selected.plusDays(offset)).get(java.time.temporal.ChronoField.YEAR)
-     label("${bn(hy)} হিজরি • ${prefs.getString("prayer_city","Kolkata")}",18f)
+     label("${bn(hy)} হিজরি • ${GeoPrayerStore.place(prefs)?.name ?: "লোকেশন নির্বাচন করুন"}",18f)
      button("বছর নির্বাচন (ইংরেজি তারিখ)"){DatePickerDialogHelper()}
      val first=java.time.chrono.HijrahDate.of(hy,9,1)
-     val ramadanCity=prefs.getString("prayer_city","Kolkata") ?: "Kolkata"
-     val start=LocalDate.from(first).minusDays(offset)
-     attachPrayerCountdown(label("",18f).apply{background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)},true)
+          attachPrayerCountdown(label("",18f).apply{background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)},true)
      label("লাইভ সময় বর্তমান দিন/আগামীকালের জন্য; নির্বাচিত রমজানের বছর থেকে স্বাধীন।",13f)
-     val status=label("সম্পূর্ণ মাসের সময় অফলাইনে সংরক্ষণ করুন",14f)
-     button("পুরো রমজানের সময় সংগ্রহ"){loadRamadan(ramadanCity,start,first.lengthOfMonth(),status)}
+     label("নির্বাচিত স্থানাঙ্ক অনুযায়ী সম্পূর্ণ মাসের অফলাইন গণনা",14f)
+     button("লোকেশন পরিবর্তন"){go("নামাজের সময়")}
      for(i in 0 until first.lengthOfMonth()){
       val d=LocalDate.from(first.plus(i.toLong(),java.time.temporal.ChronoUnit.DAYS)).minusDays(offset)
-      val city=prefs.getString("prayer_city","Kolkata") ?: "Kolkata"
-      val cached=prefs.getString(prayerKey(city,d),null)
-      val times=cached?.lines()?.filter{it.startsWith("ফজর :") || it.startsWith("মাগরিব :")}?.joinToString(" • ") ?: "সময় সংগ্রহ করতে দিনটি চাপুন"
+      val cached=GeoPrayerStore.text(prefs,d)
+      val times=cached?.lines()?.filter{it.startsWith("ফজর :") || it.startsWith("মাগরিব :")}?.joinToString(" • ") ?: "লোকেশন নির্বাচন করুন"
       label("${bn(i+1)} রমজান • ${dateText(d)}\n$times",16f).setOnClickListener{selected=d;page="নামাজের সময়";render()}
      }
      label("ফজর শুরুর আগে সেহরি শেষ করুন; মাগরিবে ইফতার। স্থানীয় চাঁদ দেখা ও মসজিদের সময় অনুসরণ করুন।",14f)
@@ -380,14 +377,34 @@ class MainActivity : AppCompatActivity() {
      qiblaRefresh={startAuto(false)}
      button("আমার লোকেশন • স্বয়ংক্রিয়"){startAuto(true)}
      button("ফোনের লোকেশন সেটিংস"){runCatching{startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS))}.onFailure{status.text="লোকেশন সেটিংস খুলতে পারেনি; ফোনের Settings থেকে Location চালু করুন"}}
+     button("নামাজের নির্বাচিত অবস্থান"){val p=GeoPrayerStore.place(prefs);if(p!=null){qiblaAuto=false;qiblaLocation.cancel();showTarget(p.lat,p.lon);status.text=p.name}else status.text="প্রথমে নামাজের অবস্থান নির্বাচন করুন"}
      button("বিকল্প: শহর নির্বাচন"){val cities=SolarTimes.cities;android.app.AlertDialog.Builder(this).setTitle("শহর নির্বাচন").setItems(cities.map{it.name}.toTypedArray()){_,i->qiblaAuto=false;qiblaLocation.cancel();val c=cities[i];showTarget(c.lat,c.lon);status.text="শহরের আনুমানিক অবস্থান • ${c.name}"}.show()}
      button("বিকল্প: ম্যানুয়াল স্থানাঙ্ক"){val fields=LinearLayout(this).apply{orientation=1;setPadding(dp(16),0,dp(16),0)};val lat=EditText(this).apply{hint="Latitude";inputType=12290;setText(prefs.getString("qibla_lat",""))};val lon=EditText(this).apply{hint="Longitude";inputType=12290;setText(prefs.getString("qibla_lon",""))};fields.addView(lat);fields.addView(lon);android.app.AlertDialog.Builder(this).setTitle("স্থানাঙ্ক").setView(fields).setNegativeButton("বাতিল",null).setPositiveButton("দিক গণনা"){_,_->val a=lat.text.toString().toDoubleOrNull();val b=lon.text.toString().toDoubleOrNull();if(a==null || b==null || a !in -90.0..90.0 || b !in -180.0..180.0){status.text="সঠিক স্থানাঙ্ক লিখুন"}else{qiblaAuto=false;qiblaLocation.cancel();showTarget(a,b);status.text="ম্যানুয়াল অবস্থান";prefs.edit().putString("qibla_lat",a.toString()).putString("qibla_lon",b.toString()).apply()}}.show()}
-     label("লোকেশন শুধু এই স্ক্রিনে ব্যবহার হয়; স্বয়ংক্রিয় স্থানাঙ্ক সংরক্ষণ বা সার্ভারে পাঠানো হয় না। ফোন সমতল রাখুন; ধাতব বস্তু থেকে দূরে থাকুন।",14f)
+     label("কিবলার নিজস্ব GPS স্থানাঙ্ক এই স্ক্রিনে ব্যবহার হয়। নামাজের নির্বাচিত অবস্থানও ব্যবহার করা যায়। ফোন সমতল রাখুন; ধাতব বস্তু থেকে দূরে থাকুন।",14f)
      val first=!prefs.getBoolean("qibla_permission_asked",false)
      if(first)prefs.edit().putBoolean("qibla_permission_asked",true).apply()
      startAuto(first)
     }
-    "নামাজের সময়" -> {label("নামাজের সময়",24f);attachPrayerCountdown(label("",20f).apply{background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)});label(dateText(selected),18f);button("আজকের সময়"){selected=LocalDate.now(PrayerCountdown.zone);render()};button("তারিখ নির্বাচন"){DatePickerDialogHelper()};val city=EditText(this).apply{hint="City (English)";setSingleLine();setText(prefs.getString("prayer_city","Kolkata"))};root.addView(city);button("Calculation Method ও Asr Settings"){prayerSettings()};val result=label(prefs.getString(prayerKey(city.text.toString(),selected),"শহর নির্বাচন করে সময় সংগ্রহ করুন।") ?: "",18f);button("সময় সংগ্রহ / আপডেট"){val name=city.text.toString().trim();if(name.isNotEmpty()){prefs.edit().putString("prayer_city",name).apply();PrayerNotice.schedule(this);loadPrayer(name,selected,result)}};button("আজ ও আগামীকালের সময় সংগ্রহ"){val name=city.text.toString().trim();if(name.isNotEmpty()){prefs.edit().putString("prayer_city",name).apply();PrayerNotice.schedule(this);loadRamadan(name,LocalDate.now(PrayerCountdown.zone),2,result)}};button("নামাজের নোটিফিকেশন: "+if(prefs.getBoolean("prayer_notice",false)) "ON" else "OFF"){val enabled=!prefs.getBoolean("prayer_notice",false);prefs.edit().putBoolean("prayer_notice",enabled).apply();if(enabled && android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),44);PrayerNotice.schedule(this);render()};label("নোটিফিকেশন কেবল সংরক্ষিত সময়ে; Android-এর কারণে দেরি হতে পারে।",13f);label("AlAdhan • নির্বাচিত Calculation Method ও Asr Settings। স্থানীয় মসজিদের সময়ের সঙ্গে পার্থক্য হতে পারে। সংরক্ষিত সময় অফলাইনে দেখা যায়।",14f)}
+    "নামাজের সময়" -> {
+     label("নামাজের সময়",24f)
+     val place=GeoPrayerStore.place(prefs)
+     label(place?.name ?: "লোকেশন নির্বাচন করুন",20f)
+     label(place?.coordinates() ?: "সঠিক গ্রাম বা GPS নির্বাচন করুন",14f)
+     val mode=if(GeoPrayerStore.auto(prefs)) "Auto GPS (শেষ অবস্থান)" else "নির্বাচিত অবস্থান"
+     label("$mode • IST • ${prayerGpsStatus.ifBlank { "সংরক্ষিত/নির্বাচিত অবস্থান" }}",13f)
+     button("আমার বর্তমান অবস্থান • GPS"){startPrayerGps(true,true)}
+     button("গ্রাম / শহর অনুসন্ধান"){searchPrayerPlace()}
+     button("ম্যানুয়াল স্থানাঙ্ক"){manualPrayerPlace()}
+     attachPrayerCountdown(label("",20f).apply{background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)})
+     label(dateText(selected),18f);val dateRow=LinearLayout(this);root.addView(dateRow);button("আজকের সময়",dateRow){selected=LocalDate.now(PrayerCountdown.zone);render()};button("তারিখ নির্বাচন",dateRow){DatePickerDialogHelper()}
+     val result=GeoPrayerStore.text(prefs,selected)
+     if(result==null)label("সময় পাওয়া যায়নি। ভারতের সঠিক স্থানাঙ্ক নির্বাচন করুন।",16f) else for(line in result.lines().drop(1))label(line,18f)
+     button("Calculation Method ও Asr Settings"){prayerSettings()}
+     button("স্থানীয় মসজিদ অনুযায়ী সময় সংশোধন"){prayerAdjustments()}
+     button("নামাজের নোটিফিকেশন: "+if(prefs.getBoolean("prayer_notice",false)) "ON" else "OFF"){val enabled=!prefs.getBoolean("prayer_notice",false);prefs.edit().putBoolean("prayer_notice",enabled).apply();if(enabled && android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),44);PrayerNotice.schedule(this);render()}
+     label("অফলাইন সৌর গণনা • ভারতের জন্য IST। GPS স্থানাঙ্ক ফোনেই সংরক্ষিত হয়; গ্রাম/শহর অনলাইন অনুসন্ধানে Android Geocoder ব্যবহার হতে পারে। স্থানীয় মসজিদের যাচাইকৃত সময় অনুসরণ করুন। নোটিফিকেশন দেরি হতে পারে।",14f)
+     if(GeoPrayerStore.auto(prefs) && !prayerGpsAttempted)startPrayerGps(!prefs.getBoolean("prayer_geo_asked",false))
+    }
     "বাংলা মাস" -> {
      label("বাংলা মাসভিত্তিক ক্যালেন্ডার",24f)
      label(regionLabel(banglaMonthAnchor),14f)
@@ -463,12 +480,12 @@ class MainActivity : AppCompatActivity() {
      button("উইজেট রিফ্রেশ করুন"){CalendarWidget.refresh(this);Toast.makeText(this,"উইজেট আপডেট করা হয়েছে",Toast.LENGTH_SHORT).show()}
     }
     "সেটিংস • নোটিফিকেশন" -> {settingRow("দৈনিক নোটিফিকেশন: "+if(prefs.getBoolean("daily_notice",false)) "ON" else "OFF"){val enabled=!prefs.getBoolean("daily_notice",false);prefs.edit().putBoolean("daily_notice",enabled).apply();if(enabled && android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),42);ReminderReceiver.schedule(this);render()};settingRow("বার্ষিক ইভেন্ট রিমাইন্ডার: "+if(prefs.getBoolean("annual_notice",false)) "ON" else "OFF"){prefs.edit().putBoolean("annual_notice",!prefs.getBoolean("annual_notice",false)).apply();render()};settingRow("নামাজের নোটিফিকেশন: "+if(prefs.getBoolean("prayer_notice",false)) "ON" else "OFF"){val enabled=!prefs.getBoolean("prayer_notice",false);prefs.edit().putBoolean("prayer_notice",enabled).apply();if(enabled && android.os.Build.VERSION.SDK_INT>=33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),44);PrayerNotice.schedule(this);render()};label("নোটিফিকেশন Android-এর ব্যাটারি ও অনুমতির ওপর নির্ভরশীল।",13f)}
-    "সেটিংস • ক্যালেন্ডার" -> {settingRow("অঞ্চল: "+if(prefs.getBoolean("west_bengal",true)) "পশ্চিমবঙ্গ" else "বাংলাদেশ"){prefs.edit().putBoolean("west_bengal",!prefs.getBoolean("west_bengal",true)).apply();render()};settingRow("হিজরি সংশোধন: ${prefs.getInt("hijri_offset",0)} দিন"){val opts=arrayOf("-2","-1","0","+1","+2");android.app.AlertDialog.Builder(this).setTitle("হিজরি তারিখ সংশোধন").setSingleChoiceItems(opts,prefs.getInt("hijri_offset",0)+2){dialog,i->prefs.edit().putInt("hijri_offset",i-2).apply();dialog.dismiss();render()}.show()};settingRow("পঞ্জিকার শহর",panjikaCity().name){choosePanjikaCity()};settingRow("ক্যালেন্ডারে তিথি",if(prefs.getBoolean("grid_tithi",true)) "চালু" else "বন্ধ"){prefs.edit().putBoolean("grid_tithi",!prefs.getBoolean("grid_tithi",true)).apply();render()}}
+    "সেটিংস • ক্যালেন্ডার" -> {settingRow("অঞ্চল: "+if(prefs.getBoolean("west_bengal",true)) "পশ্চিমবঙ্গ" else "বাংলাদেশ"){prefs.edit().putBoolean("west_bengal",!prefs.getBoolean("west_bengal",true)).apply();render()};settingRow("হিজরি সংশোধন: ${prefs.getInt("hijri_offset",0)} দিন"){val opts=arrayOf("-2","-1","0","+1","+2");android.app.AlertDialog.Builder(this).setTitle("হিজরি তারিখ সংশোধন").setSingleChoiceItems(opts,prefs.getInt("hijri_offset",0)+2){dialog,i->prefs.edit().putInt("hijri_offset",i-2).apply();PrayerNotice.schedule(this);dialog.dismiss();render()}.show()};settingRow("পঞ্জিকার শহর",panjikaCity().name){choosePanjikaCity()};settingRow("ক্যালেন্ডারে তিথি",if(prefs.getBoolean("grid_tithi",true)) "চালু" else "বন্ধ"){prefs.edit().putBoolean("grid_tithi",!prefs.getBoolean("grid_tithi",true)).apply();render()}}
     "সেটিংস • ডিজাইন" -> {val names=listOf("সবুজ","নীল","গোলাপি","কমলা","স্লেট","অলিভ","টিল","বেগুনি","ম্যাজেন্টা","চারকোল","বাদামি","রয়্যাল ব্লু");label("পছন্দের রং",18f);for(group in names.withIndex().toList().chunked(3)){val r=LinearLayout(this);root.addView(r);for((i,name) in group){r.addView(MaterialButton(this).apply{text=(if(prefs.getInt("color",0)==i) "✓ " else "")+name;setTextColor(Color.WHITE);setBackgroundTintList(android.content.res.ColorStateList.valueOf(palette[i]));setOnClickListener{prefs.edit().putInt("color",i).apply();render()}},LinearLayout.LayoutParams(0,dp(54),1f).apply{setMargins(dp(2),0,dp(2),0)})}};settingRow("AMOLED Black: "+if(prefs.getBoolean("amoled",false)) "ON" else "OFF"){prefs.edit().putBoolean("amoled",!prefs.getBoolean("amoled",false)).apply();if(!dark) {prefs.edit().putInt("theme",AppCompatDelegate.MODE_NIGHT_YES).apply();AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)} else render()};settingRow("ফন্টের ধরন"){val names=arrayOf("System","Sans Serif","Serif");android.app.AlertDialog.Builder(this).setItems(names){_,i->prefs.edit().putInt("font_style",i).apply();render()}.show()};settingRow("থিম মোড",when(prefs.getInt("theme",AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)){AppCompatDelegate.MODE_NIGHT_NO->"Light";AppCompatDelegate.MODE_NIGHT_YES->"Dark";else->"System"}){val modes=intArrayOf(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM,AppCompatDelegate.MODE_NIGHT_NO,AppCompatDelegate.MODE_NIGHT_YES);android.app.AlertDialog.Builder(this).setTitle("থিম মোড").setSingleChoiceItems(arrayOf("System","Light","Dark"),modes.indexOf(prefs.getInt("theme",modes[0])).coerceAtLeast(0)){dialog,i->dialog.dismiss();prefs.edit().putInt("theme",modes[i]).apply();AppCompatDelegate.setDefaultNightMode(modes[i]);if(!isFinishing && !isDestroyed)render()}.setNegativeButton("বন্ধ",null).show()}}
-    "সেটিংস • ইসলামিক" -> {settingRow("নামাজের গণনাপদ্ধতি ও আসর","Calculation Method • Hanafi / Shafi"){prayerSettings()};settingRow("নামাজের সময়","শহর ও সময়সূচি সংগ্রহ"){go("নামাজের সময়")};settingRow("কিবলা","স্বয়ংক্রিয় লোকেশন ও লাইভ কম্পাস"){go("কিবলা")}}
+    "সেটিংস • ইসলামিক" -> {settingRow("নামাজের গণনাপদ্ধতি ও আসর","Calculation Method • Hanafi / Shafi"){prayerSettings()};settingRow("নামাজের সময়","GPS, গ্রাম ও অফলাইন সময়সূচি"){go("নামাজের সময়")};settingRow("কিবলা","স্বয়ংক্রিয় লোকেশন ও লাইভ কম্পাস"){go("কিবলা")}}
     "সেটিংস • ডেটা ও ব্যাকআপ" -> {settingRow("পঞ্জিকা আপডেট উৎস"){syncDialog()};settingRow("স্বয়ংক্রিয় পঞ্জিকা আপডেট: "+if(prefs.getBoolean("auto_sync",false)) "ON" else "OFF"){prefs.edit().putBoolean("auto_sync",!prefs.getBoolean("auto_sync",false)).apply();DataSync.schedule(this);render()};label("সর্বশেষ Sync: "+(prefs.getString("sync_status","এখনও হয়নি") ?: ""),14f);settingRow("পঞ্জিকা Backup"){panjikaBackup.launch("MR-Panjika-backup.json")};settingRow("পঞ্জিকা Restore (পুরোনো তথ্য রেখে)"){panjikaRestore.launch(arrayOf("application/json","text/plain"))};settingRow("ডায়েরি ও ইভেন্ট Backup"){backupOut.launch("MR-Calendar-backup.json")};settingRow("Backup Restore"){backupIn.launch(arrayOf("application/json","text/plain"))};settingRow("পঞ্জিকা JSON আমদানি"){panjikaImport.launch(arrayOf("application/json","text/plain"))};settingRow("পঞ্জিকা ডেটা Coverage"){coverageDialog()};settingRow("সরকারি পঞ্চাঙ্গ • PAC"){openSource("https://packolkata.imd.gov.in/")}}
 
-    "About App" -> {root.addView(ImageView(this).apply{setImageResource(R.drawable.calendar_icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(-1,dp(160)));label("MR Bangla Calendar v5.0.0\nDeveloped by MR VisionTech\nOffline • No Ads",20f).apply{gravity=Gravity.CENTER;background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)};label("বাংলা, ইংরেজি ও হিজরি ক্যালেন্ডার\nব্যক্তিগত ডায়েরি • রিমাইন্ডার • PDF",16f);label("তথ্যসূত্র: PAC ও AlAdhan\nপশ্চিমবঙ্গের পঞ্জিকা যাচাইাধীন।",14f)}
+    "About App" -> {root.addView(ImageView(this).apply{setImageResource(R.drawable.calendar_icon);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(-1,dp(160)));label("MR Bangla Calendar v5.1.0\nDeveloped by MR VisionTech\nOffline • No Ads",20f).apply{gravity=Gravity.CENTER;background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)};label("বাংলা, ইংরেজি ও হিজরি ক্যালেন্ডার\nব্যক্তিগত ডায়েরি • রিমাইন্ডার • PDF",16f);label("তথ্যসূত্র: PAC • সৌর গণনা\nপশ্চিমবঙ্গের পঞ্জিকা যাচাইাধীন।",14f)}
     else -> label("$page\nযাচাইকৃত তথ্য এখনও যুক্ত হয়নি।",20f)
    };return
   }
@@ -514,7 +531,7 @@ class MainActivity : AppCompatActivity() {
   button("মাসিক ক্যালেন্ডার PDF"){exportMonth=month;pdfOut.launch("MR-Calendar-$month.pdf")}
   button("নির্বাচিত তারিখ শেয়ার"){val intent=android.content.Intent(android.content.Intent.ACTION_SEND).apply{type="text/plain";putExtra(android.content.Intent.EXTRA_TEXT,"${dateText(selected)}\n${regionalDate(selected)}\n${regionLabel()}\n${hijri(selected)}")};startActivity(android.content.Intent.createChooser(intent,"তারিখ শেয়ার"))}
   
-  label("MR VisionTech • v5.0.0\nOffline • No Ads",13f)
+  label("MR VisionTech • v5.1.0\nOffline • No Ads",13f)
  }
  private fun coverageDialog(){
   val data=runCatching{org.json.JSONObject(prefs.getString("panjika_import","{}") ?: "{}")}.getOrElse{org.json.JSONObject()}
@@ -594,7 +611,61 @@ class MainActivity : AppCompatActivity() {
  private fun annualDate(e:BengaliAnnual.Event)="${bn(e.day)} ${bnMonths[e.month]} • ${if(e.west) "পশ্চিমবঙ্গ" else "বাংলাদেশ"}"
  private fun events(d:LocalDate):org.json.JSONArray = try { org.json.JSONArray(prefs.getString("event_$d","[]") ?: "[]") } catch(e:Exception){org.json.JSONArray()}
  private fun openSource(url:String){try{startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse(url)))}catch(e:Exception){Toast.makeText(this,"ব্রাউজার পাওয়া যায়নি",Toast.LENGTH_SHORT).show()}}
- private fun prayerKey(city:String,date:LocalDate,method:Int=prefs.getInt("prayer_method",1),school:Int=prefs.getInt("prayer_school",1)):String = PrayerCountdown.key(city,date,method,school)
+ private val prayerLocation by lazy { QiblaLocation(this) }
+ private var prayerGpsAttempted=false
+ private var prayerGpsStatus=""
+ private var placeSearchGeneration=0
+ private fun applyPrayerPlace(place:GeoPrayer.Place,auto:Boolean){
+  if(!place.valid()){Toast.makeText(this,"ভারতের বৈধ স্থানাঙ্ক নির্বাচন করুন",Toast.LENGTH_LONG).show();return}
+  if(!auto){prayerLocation.cancel();placeSearchGeneration++;prayerGpsStatus=""}
+  GeoPrayerStore.save(prefs,place,auto);PrayerNotice.schedule(this)
+  if(page in listOf("হোম","নামাজের সময়","রমজান ক্যালেন্ডার"))render() else {CalendarWidget.refreshIfChanged(this);updatePrayerViews()}
+ }
+ private fun startPrayerGps(request:Boolean,force:Boolean=false){
+  if(prayerGpsAttempted && !force)return
+  prayerGpsAttempted=true
+  prefs.edit().putBoolean("prayer_geo_auto",true).apply()
+  if(!prayerLocation.permitted()){
+   prayerGpsStatus="লোকেশন অনুমতি প্রয়োজন; আগের নির্বাচিত অবস্থান ব্যবহার হচ্ছে"
+   if(request){prefs.edit().putBoolean("prayer_geo_asked",true).apply();requestPermissions(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION,android.Manifest.permission.ACCESS_COARSE_LOCATION),46)}
+   if(page=="নামাজের সময়")render()
+   return
+  }
+  prayerGpsStatus="বর্তমান লোকেশন খোঁজা হচ্ছে…"
+  prayerLocation.start({loc->
+   val place=GeoPrayer.Place("বর্তমান GPS অবস্থান",loc.latitude,loc.longitude)
+   if(place.valid()){prayerGpsStatus="GPS • আনুমানিক নির্ভুলতা ${loc.accuracy.toInt()} মিটার";applyPrayerPlace(place,true)}else prayerGpsStatus="ভারতের বাইরে বা অবৈধ স্থানাঙ্ক; আগের অবস্থান অপরিবর্তিত"
+  },{msg->prayerGpsStatus=msg;if(page=="নামাজের সময়" && !isDestroyed && !isFinishing)render()})
+ }
+ private fun confirmPrayerPlaces(places:List<GeoPrayer.Place>){
+  if(places.isEmpty()){Toast.makeText(this,"সঠিক অবস্থান পাওয়া যায়নি। GPS বা ম্যানুয়াল স্থানাঙ্ক ব্যবহার করুন।",Toast.LENGTH_LONG).show();return}
+  android.app.AlertDialog.Builder(this).setTitle("সঠিক স্থান নির্বাচন করুন").setItems(places.map{"${it.name}\n${it.coordinates()}"}.toTypedArray()){_,i->applyPrayerPlace(places[i],false)}.setNegativeButton("বাতিল",null).show()
+ }
+ private fun searchPrayerPlace(){
+  val input=EditText(this).apply{hint="Hariektala, Birbhum";setSingleLine()}
+  android.app.AlertDialog.Builder(this).setTitle("গ্রাম বা শহরের নাম").setView(input).setNeutralButton("অফলাইন তালিকা"){_,_->confirmPrayerPlaces(GeoPrayer.places)}.setNegativeButton("বাতিল",null).setPositiveButton("অনুসন্ধান"){_,_->
+   val name=input.text.toString().trim();if(name.isBlank())return@setPositiveButton
+   val local=GeoPrayer.lookup(name);if(local!=null){confirmPrayerPlaces(listOf(local));return@setPositiveButton}
+   val token=++placeSearchGeneration;Toast.makeText(this,"লোকেশন খোঁজা হচ্ছে…",Toast.LENGTH_SHORT).show()
+   Thread{
+    val results=runCatching{android.location.Geocoder(this,java.util.Locale.ENGLISH).getFromLocationName("$name, India",8).orEmpty().filter{it.hasLatitude() && it.hasLongitude() && it.countryCode.equals("IN",true)}.map{a->GeoPrayer.Place((0..a.maxAddressLineIndex).mapNotNull{a.getAddressLine(it)}.joinToString(", ").ifBlank{name},a.latitude,a.longitude)}.filter{it.valid()}.distinctBy{it.coordinates()}}.getOrDefault(emptyList())
+    runOnUiThread{if(!isFinishing && !isDestroyed && token==placeSearchGeneration && page=="নামাজের সময়")confirmPrayerPlaces(results)}
+   }.start()
+  }.show()
+ }
+ private fun manualPrayerPlace(){
+  val current=GeoPrayerStore.place(prefs);val fields=LinearLayout(this).apply{orientation=1;setPadding(dp(16),0,dp(16),0)}
+  val name=EditText(this).apply{hint="স্থানের নাম";setText(current?.name.orEmpty())};val lat=EditText(this).apply{hint="Latitude";inputType=12290;setText(current?.lat?.toString().orEmpty())};val lon=EditText(this).apply{hint="Longitude";inputType=12290;setText(current?.lon?.toString().orEmpty())};fields.addView(name);fields.addView(lat);fields.addView(lon)
+  val dialog=android.app.AlertDialog.Builder(this).setTitle("ভারতের স্থানাঙ্ক • IST").setView(fields).setNegativeButton("বাতিল",null).setPositiveButton("সংরক্ষণ",null).create()
+  dialog.setOnShowListener{dialog.getButton(-1).setOnClickListener{val a=lat.text.toString().toDoubleOrNull();val b=lon.text.toString().toDoubleOrNull();val place=if(a!=null && b!=null)GeoPrayer.Place(name.text.toString().trim().ifBlank{"ম্যানুয়াল অবস্থান"},a,b) else null;if(place==null || !place.valid()){lat.error="ভারতের বৈধ স্থানাঙ্ক দিন"}else{dialog.dismiss();applyPrayerPlace(place,false)}}};dialog.show()
+ }
+ private fun prayerAdjustments(){
+  val place=GeoPrayerStore.place(prefs) ?: run{Toast.makeText(this,"প্রথমে অবস্থান নির্বাচন করুন",Toast.LENGTH_SHORT).show();return}
+  val fields=LinearLayout(this).apply{orientation=1;setPadding(dp(16),0,dp(16),0)};val current=GeoPrayerStore.offsets(prefs,place)
+  val edits=GeoPrayer.names.associateWith{name->EditText(this).apply{hint="$name (+/- মিনিট)";inputType=4098;setText((current[name]?:0).toString());fields.addView(TextView(this@MainActivity).apply{text=name});fields.addView(this)}}
+  val scroll=ScrollView(this).apply{addView(fields)};val dialog=android.app.AlertDialog.Builder(this).setTitle("${place.name} • ±৩০ মিনিট").setView(scroll).setNegativeButton("বাতিল",null).setNeutralButton("Reset"){_,_->val e=prefs.edit();GeoPrayer.names.forEach{e.remove(GeoPrayerStore.offsetKey(place,it))};e.apply();PrayerNotice.schedule(this);render()}.setPositiveButton("সংরক্ষণ",null).create()
+  dialog.setOnShowListener{dialog.getButton(-1).setOnClickListener{val values=edits.mapValues{it.value.text.toString().toIntOrNull()};if(values.values.any{it==null || it !in -30..30}){Toast.makeText(this,"-৩০ থেকে +৩০ মিনিট দিন",Toast.LENGTH_SHORT).show()}else{val e=prefs.edit();values.forEach{(name,value)->e.putInt(GeoPrayerStore.offsetKey(place,name),value!!)};e.apply();dialog.dismiss();PrayerNotice.schedule(this);render()}}};dialog.show()
+ }
  private fun prayerSettings(){
   val methods=intArrayOf(1,2,3,4,5)
   val names=arrayOf("Karachi","ISNA","Muslim World League","Umm al-Qura","Egyptian")
@@ -602,41 +673,6 @@ class MainActivity : AppCompatActivity() {
   val method=android.widget.Spinner(this);method.adapter=android.widget.ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,names);method.setSelection(methods.indexOf(prefs.getInt("prayer_method",1)).coerceAtLeast(0));panel.addView(method)
   val school=android.widget.Spinner(this);school.adapter=android.widget.ArrayAdapter(this,android.R.layout.simple_spinner_dropdown_item,arrayOf("Shafi / Standard","Hanafi"));school.setSelection(prefs.getInt("prayer_school",1).coerceIn(0,1));panel.addView(school)
   android.app.AlertDialog.Builder(this).setTitle("নামাজের সময় সেটিংস").setView(panel).setNegativeButton("বাতিল",null).setPositiveButton("সংরক্ষণ"){_,_->prefs.edit().putInt("prayer_method",methods[method.selectedItemPosition]).putInt("prayer_school",school.selectedItemPosition).apply();PrayerNotice.schedule(this);render()}.show()
- }
- private fun loadRamadan(city:String,start:LocalDate,count:Int,status:TextView){
-  val method=prefs.getInt("prayer_method",1);val school=prefs.getInt("prayer_school",1)
-  status.text="সময় সংগ্রহ হচ্ছে…"
-  Thread {
-   var saved=0
-   try {
-    val encoded=java.net.URLEncoder.encode(city,"UTF-8")
-    val months=(0 until count).map{YearMonth.from(start.plusDays(it.toLong()))}.distinct()
-    val pairs=listOf("Fajr" to "ফজর","Sunrise" to "সূর্যোদয়","Dhuhr" to "যোহর","Asr" to "আসর","Sunset" to "সূর্যাস্ত","Maghrib" to "মাগরিব","Isha" to "ইশা")
-    for(m in months){
-     val conn=java.net.URL("https://api.aladhan.com/v1/calendarByCity/${m.year}/${m.monthValue}?city=$encoded&country=India&method=$method&school=$school").openConnection() as java.net.HttpURLConnection
-     try {
-      conn.connectTimeout=15000;conn.readTimeout=15000
-      val data=org.json.JSONObject(String(conn.inputStream.use{SafeInput.read(it,SafeInput.IMPORT_LIMIT)},Charsets.UTF_8)).getJSONArray("data")
-      val edit=prefs.edit();var batch=0
-      for(i in 0 until data.length()){
-       val item=data.getJSONObject(i);val d=LocalDate.parse(item.getJSONObject("date").getJSONObject("gregorian").getString("date"),java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy"))
-       if(d.isBefore(start)|| !d.isBefore(start.plusDays(count.toLong())))continue
-       val timings=item.getJSONObject("timings");val output="$city • ${dateText(d)}\n"+pairs.joinToString("\n"){(k,v)->"$v : "+timings.getString(k)}
-       edit.putString(prayerKey(city,d,method,school),output);batch++
-      }
-      edit.apply();saved+=batch
-     }finally{conn.disconnect()}
-    }
-   }catch(e:Exception){ }
-   runOnUiThread{if(!isFinishing && !isDestroyed){Toast.makeText(this,"সংরক্ষিত: $saved / $count দিন",Toast.LENGTH_LONG).show();PrayerNotice.schedule(this);if(page=="রমজান ক্যালেন্ডার" || page=="নামাজের সময়")render()}}
-  }.start()
- }
- private fun loadPrayer(city:String,date:LocalDate,result:TextView){
-  val method=prefs.getInt("prayer_method",1);val school=prefs.getInt("prayer_school",1);val key=prayerKey(city,date,method,school);result.text="সময় সংগ্রহ হচ্ছে…"
-  Thread { var connection:java.net.HttpURLConnection?=null
-   try { val encoded=java.net.URLEncoder.encode(city,"UTF-8");val formatted=date.format(java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy"));val url="https://api.aladhan.com/v1/timingsByCity/$formatted?city=$encoded&country=India&method=$method&school=$school";val conn=java.net.URL(url).openConnection() as java.net.HttpURLConnection;connection=conn;conn.connectTimeout=12000;conn.readTimeout=12000;val json=org.json.JSONObject(String(conn.inputStream.use{SafeInput.read(it,SafeInput.IMPORT_LIMIT)},Charsets.UTF_8));val timings=json.getJSONObject("data").getJSONObject("timings");val pairs=listOf("Fajr" to "ফজর","Sunrise" to "সূর্যোদয়","Dhuhr" to "যোহর","Asr" to "আসর","Sunset" to "সূর্যাস্ত","Maghrib" to "মাগরিব","Isha" to "ইশা");val output="$city • ${dateText(date)}\n"+pairs.joinToString("\n"){(k,v)->"$v : "+timings.getString(k)};prefs.edit().putString(key,output).apply();runOnUiThread{if(!isFinishing && !isDestroyed){if(result.isAttachedToWindow)result.text=output;PrayerNotice.schedule(this);updatePrayerViews()}}
-   }catch(e:Exception){runOnUiThread{if(!isFinishing && !isDestroyed && result.isAttachedToWindow)result.text=prefs.getString(key,null)?.let{"সংরক্ষিত তথ্য\n$it"} ?: "সময় পাওয়া যায়নি। ইন্টারনেট ও শহরের নাম পরীক্ষা করুন।"}}finally{connection?.disconnect()}
-  }.start()
  }
  private fun DatePickerDialogHelper(){android.app.DatePickerDialog(this,{_,y,m,d->selected=LocalDate.of(y,m+1,d);month=YearMonth.from(selected);render()},selected.year,selected.monthValue-1,selected.dayOfMonth).show()}
 }
