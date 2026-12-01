@@ -34,6 +34,9 @@ class ReminderReceiver : BroadcastReceiver() {
             if(date!=today && !(p.getBoolean("annual_notice",false) && date.isBefore(today) && MonthDay.from(date)==MonthDay.from(today))) continue
             runCatching { val a=JSONArray(value); for(i in 0 until a.length()) events.add(a.getString(i)) }
         }
+        for((key,value) in p.all){
+            if(key.startsWith("annual_bengali_") && value is String){val e=BengaliAnnual.decode(value);if(e!=null && e.matches(today))events.add("${e.kind}: ${e.title}")}
+        }
         val nm=c.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel("daily_calendar","দৈনিক ক্যালেন্ডার",NotificationManager.IMPORTANCE_DEFAULT))
         val open=PendingIntent.getActivity(c,22,Intent(c,MainActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

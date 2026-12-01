@@ -113,3 +113,36 @@ Festival search, category filters, calendar markers and selected-day details. Ex
 - Holidays feed the existing yearly list, dashboard, daily panjika and calendar markers without replacing imported records. Holiday filter includes national days. 
 - Qibla opens with a foreground-only Android location permission request on first use, accepts approximate or precise access, tries enabled location providers and a recent cached fix, times out after 25 seconds, and offers city or manual coordinates. Automatic coordinates are not persisted or uploaded by this app. Stops requests on leaving the page or pausing. No background location permission.
 - WbHolidaysTest compiled and passed on JVM. Full Android build and GPS/sensor device tests not performed here.
+
+## v4.6.0 — navigation and settings organization
+- Compact home with six quick actions; grouped More and navigation drawer.
+- Dedicated settings categories: calendar, appearance, notifications, Islamic and data/backup. Existing preference keys, holiday data, calculation engines and app ID are unchanged.
+- Restore page/date after activity recreation; back from settings subpages returns to settings.
+- Theme and panjika data management moved from calendar to settings.
+- No new holiday or ceremony records; 2027 verified holidays still pending.
+
+## v4.7.0 — theme gradients and Bengali annual events
+- Theme-aware gradient header and selected calendar cells; separate Gregorian, Bengali and tithi typography, visible today outline, festival/personal markers. Avoids duplicate tithi calculation for the grid accessibility label.
+- Reminder page: choose Gregorian reference date and calendar region; save birthday, anniversary or other annual event, retaining the chosen region and Bengali month/day. Recurrence follows built-in calendar (not imported overrides); skips years without the selected day, supports 2000–2050. Dashboard shows up to three upcoming Bengali annual events. Daily notification must be enabled and permitted. Existing Gregorian event keys remain unchanged.
+- Personal JSON backup/restore includes new annual_bengali_ keys and retains existing keys on restore. No new permissions or dependencies.
+- 2027 state holiday notification not verified as of 1 Dec 2026; existing 2026 data retained. Android build/device UI and notification tests pending.
+- JVM smoke test: `tests/BengaliAnnualTest.kt` with BengaliAnnual, SolarCalendar, SolarTimes and AstroPanjika.
+
+## v4.8.0 — Dashboard and widget polish
+- Gradient today card with date, tithi and direct daily panjika navigation.
+- Quick services before festival/reminder lists; grouped prayer card and branded navigation header.
+- Daily panjika label/value rows and compact date/city actions.
+- Rounded gradient widget, conditional refresh on date/region/city/import changes.
+- Existing application ID, icon, storage keys and calculation methods retained. No additional holiday or auspicious-time dataset. Full Android build/device validation required.
+
+## v4.9.0
+Dashboard card visibility, widget detail switches, system/light/dark selector, selected-month panjika search. Default layout and existing preferences retained. Hidden widget details skip unnecessary astronomical calculations. No new holiday or astronomy accuracy data. Android build/device test required.
+
+## v5.0.0 — Stability update
+- Bounded streaming reads for JSON import (2 MB), backup restore (16 MB), and network responses. Oversized inputs are rejected before the full document is allocated.
+- Personal restore validates new entries before committing, retains existing entries, and reschedules reminders on successful restore.
+- Manual sync ignores superseded requests and results targeting an outdated URL; automatic sync does not report stale-source errors.
+- Countdown and GPS callbacks are cleaned up on activity destruction; prayer network results avoid updating detached screens. Compass ignores invalid orientation readings.
+- Preserve selected PDF export month across activity recreation. Widget number formatting handles negative values.
+- Version code 50; GitHub Actions artifact name updated. No data migration, new permissions, holiday changes or new astronomy algorithm.
+- Android APK compilation and on-device lifecycle/GPS/backup verification remain required.

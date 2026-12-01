@@ -25,8 +25,8 @@ class QiblaCompass(context: Context, private val fg:Int, private val accent:Int)
   val matrix=FloatArray(9);val adjusted=FloatArray(9);val angles=FloatArray(3)
   SensorManager.getRotationMatrixFromVector(matrix,event.values)
   val axes=when(display?.rotation){Surface.ROTATION_90->SensorManager.AXIS_Y to SensorManager.AXIS_MINUS_X;Surface.ROTATION_180->SensorManager.AXIS_MINUS_X to SensorManager.AXIS_MINUS_Y;Surface.ROTATION_270->SensorManager.AXIS_MINUS_Y to SensorManager.AXIS_X;else->SensorManager.AXIS_X to SensorManager.AXIS_Y}
-  SensorManager.remapCoordinateSystem(matrix,axes.first,axes.second,adjusted);SensorManager.getOrientation(adjusted,angles)
-  heading=Math.toDegrees(angles[0].toDouble()).toFloat();invalidate()
+  if(!SensorManager.remapCoordinateSystem(matrix,axes.first,axes.second,adjusted))return;SensorManager.getOrientation(adjusted,angles)
+  if(!angles[0].isFinite())return;heading=Math.toDegrees(angles[0].toDouble()).toFloat();invalidate()
  }
  override fun onDraw(c:Canvas){super.onDraw(c);val x=width/2f;val y=height*.43f;val r=minOf(width*.36f,height*.32f)
   paint.color=fg;paint.style=Paint.Style.STROKE;paint.strokeWidth=3f;c.drawCircle(x,y,r,paint);paint.style=Paint.Style.FILL;paint.textAlign=Paint.Align.CENTER;paint.textSize=14*resources.displayMetrics.scaledDensity

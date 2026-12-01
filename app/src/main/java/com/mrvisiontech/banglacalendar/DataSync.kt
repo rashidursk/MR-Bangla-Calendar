@@ -31,7 +31,7 @@ class DataSync : JobService() {
                 val bytes=try {
                     conn.connectTimeout=15000;conn.readTimeout=15000;conn.instanceFollowRedirects=false
                     require(conn.responseCode==200)
-                    conn.inputStream.use { stream -> val out=java.io.ByteArrayOutputStream();val buf=ByteArray(8192);while(true){val n=stream.read(buf);if(n<0)break;require(out.size()+n<=2000000);out.write(buf,0,n)};out.toByteArray() }
+                    conn.inputStream.use { SafeInput.read(it,SafeInput.IMPORT_LIMIT) }
                 } finally { conn.disconnect() }
                 JSONObject(String(bytes,Charsets.UTF_8)).apply { require(length()>0);for(k in keys()){require(LocalDate.parse(k).toString()==k);val row=getJSONObject(k);require(row.optString("উৎস").isNotBlank());require(row.optString("বাংলা তারিখ").isNotBlank())} }
             }.getOrNull()
@@ -44,7 +44,7 @@ class DataSync : JobService() {
                         p.edit().putString("panjika_import",merged.toString()).putString("sync_status", "সফল • "+java.time.LocalDateTime.now().toString()).apply()
                         CalendarWidget.refresh(this)
                     }.isSuccess
-                    if(!success)p.edit().putString("sync_status","ব্যর্থ • পুরোনো তথ্য অক্ষত").apply()
+                    if(!success && p.getBoolean("auto_sync",false) && p.getString("panjika_url", "")==url)p.edit().putString("sync_status","ব্যর্থ • পুরোনো তথ্য অক্ষত").apply()
                     jobFinished(params,false)
                 }
             }
