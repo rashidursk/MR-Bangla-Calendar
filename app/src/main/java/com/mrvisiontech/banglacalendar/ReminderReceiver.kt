@@ -37,11 +37,13 @@ class ReminderReceiver : BroadcastReceiver() {
         for((key,value) in p.all){
             if(key.startsWith("annual_bengali_") && value is String){val e=BengaliAnnual.decode(value);if(e!=null && e.matches(today))events.add("${e.kind}: ${e.title}")}
         }
+        val english=p.getString("ui_language","bn")=="en"
+        fun tr(s:String)=if(english)UiLanguage.translate(s) else s
         val nm=c.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("daily_calendar","দৈনিক ক্যালেন্ডার",NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel("daily_calendar",tr("দৈনিক ক্যালেন্ডার"),NotificationManager.IMPORTANCE_DEFAULT))
         val open=PendingIntent.getActivity(c,22,Intent(c,MainActivity::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val date=today.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy",java.util.Locale("bn","IN")))
+        val date=today.format(java.time.format.DateTimeFormatter.ofPattern("d MMMM yyyy",if(english) java.util.Locale.ENGLISH else java.util.Locale("bn","IN")))
         val body=if(events.isEmpty()) date else date+"\n"+events.distinct().joinToString("\n")
-        nm.notify(22,Notification.Builder(c,"daily_calendar").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("আজকের দিন • MR Calendar").setContentText(body).setStyle(Notification.BigTextStyle().bigText(body)).setContentIntent(open).setAutoCancel(true).build())
+        nm.notify(22,Notification.Builder(c,"daily_calendar").setSmallIcon(android.R.drawable.ic_dialog_info).setContentTitle("${tr("আজকের দিন")} • MR Calendar").setContentText(body).setStyle(Notification.BigTextStyle().bigText(body)).setContentIntent(open).setAutoCancel(true).build())
     }
 }

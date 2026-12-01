@@ -1,0 +1,2 @@
+import com.mrvisiontech.banglacalendar.UiLanguage
+fun main(){check(UiLanguage.translate("নোট লিখুন")=="Write a note");check(UiLanguage.translate("✓ হোম")=="✓ Home");check(UiLanguage.translate("দৈনিক নোটিফিকেশন: ON")=="Daily notification: ON");check(UiLanguage.translate("নিজস্ব নোট")=="নিজস্ব নোট");check(UiLanguage.translate("আগের মাস")=="Previous month");check(UiLanguage.translate("তিথি: দেখানো হচ্ছে")=="Tithi: Visible");check(UiLanguage.translate("নামাজের অবস্থান")=="Prayer location");println("PASS") }

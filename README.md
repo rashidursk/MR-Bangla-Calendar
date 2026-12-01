@@ -156,3 +156,38 @@ Dashboard card visibility, widget detail switches, system/light/dark selector, s
 
 ## v5.1.1 — Permanent APK signing
 GitHub Actions now builds a signed release APK, validates its signature, and refuses to build if the permanent signing secrets are missing. Application ID remains com.mrvisiontech.banglacalendar, versionCode 52. All application data keys remain unchanged. Run `bash scripts/setup-signing.sh` once from your GitHub repository in Termux (requires gh authenticated, git, openjdk-17, openssl and coreutils). It stores the private key and random password outside the repository under ~/.mr-bangla-calendar-signing, and sets two GitHub repository secrets. It does not rotate already configured secrets. Back up both local files securely, never upload them to source control or chat. Future builds must use the same secrets. Old debug-signed installs can only be updated directly if signed by the original key; with a new key, export personal and imported panjika backups and note settings before a one-time uninstall/reinstall. Existing personal backup excludes most app settings. Full CI/device install and upgrade test required.
+
+### v5.2.1
+Adds English menu translation (partial, not full localization), language preference, additional Hindu mode visibility guards, and A4 prayer/Ramadan table PDF with three color themes. Existing signing configuration unchanged. Android build and device tests pending. Original icon retained.
+
+## v5.2.3
+Adaptive launcher icon, Android 13 themed icon resource, welcome dialog and additional settings translations. Full localization and Android device validation remain pending.
+
+## v5.2.4
+- Bengali ব glyph above MR in shared adaptive icon foreground.
+- Version bump; signing and data unchanged.
+- Android build and device verification pending.
+
+## v5.2.6
+- Prayer PDF weekday, Bengali digits, Ramadan day index, Friday highlight.
+- Circular compass heading smoothing; About version corrected.
+- Android build and device verification pending.
+
+## v5.2.7
+- Foreground GPS keeps the best available accuracy during a bounded 25-second lookup; fresh fixes within 50 m end the lookup early. Approximate location remains supported.
+- Prevent prayer GPS callbacks from changing location after switching out of Muslim mode.
+- Additional English labels, dynamic setting prefixes and generic PDF save status.
+- Android build, PDF preview/print and full translation/device audit remain unverified.
+
+## v5.2.8
+Prayer and Ramadan PDF preview, Android print, PDF sharing via scoped FileProvider, save action. Updated CI artifact name. Android build/device testing pending; language translation remains partial.
+
+### v5.2.9
+Additional UI and notification translations, mode switch cancels visible prayer notification and invalidates pending search, PDF mode guard. Full Android build and device tests still required; translations are not exhaustive.
+
+### v5.3.0
+- Fix PDF preview button scope (previously referenced a render-local helper).
+- Translate additional static dialogs and calendar labels; dynamic content may remain Bengali.
+- Hide prayer location shortcut in Hindu mode.
+- Pin AppCompat 1.7.0 for SDK 35 compatibility; preserve signing and application ID.
+- Full Android build and device testing required.
