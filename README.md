@@ -274,3 +274,8 @@ Eight Quranic supplications with verse references, Bengali approximate pronuncia
 - Release PDF preview file descriptor on constructor failure and recycle failed-render bitmaps.
 - Added missing PDF action translations. No backup changes; signing and package retained.
 - Full Android build and physical device tests remain required.
+
+### v5.6.1 — Build fix
+- Fix monthly prayer analytics ProgressBar property shadowing reported by Kotlin compiler at MainActivity.kt:640.
+- Preserve signing configuration and all existing features.
+- Full Android build pending.
