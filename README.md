@@ -197,3 +197,6 @@ Additional UI and notification translations, mode switch cancels visible prayer 
 
 ### v5.4.0
 Six native dashboard presets plus original; choose Settings > Dashboard. Presets use live existing data, no mockup times. Existing preferences retained. Android build/device testing pending.
+
+### v5.4.3
+Offline native decorative hero artwork, with independent dashboard and Hijri toggles. Classic dashboard unchanged. Mosque motif restricted to Islamic mode; other styles use neutral landscape or stars. Android build/device verification pending.
