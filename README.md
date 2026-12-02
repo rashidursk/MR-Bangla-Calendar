@@ -200,3 +200,6 @@ Six native dashboard presets plus original; choose Settings > Dashboard. Presets
 
 ### v5.4.3
 Offline native decorative hero artwork, with independent dashboard and Hijri toggles. Classic dashboard unchanged. Mosque motif restricted to Islamic mode; other styles use neutral landscape or stars. Android build/device verification pending.
+
+### v5.4.4
+Optional offline header artwork: automatic (season, time, fixed-date celebrations, calculated Ramadan/Eid), seasonal, time of day, landscape, mosque, night, Ramadan or original. Dashboard and Hijri choices persist separately; Classic dashboard remains unchanged. Auto artwork updates when the page is rendered; seasonal and clock bands are illustrative, not astronomical or official festival forecasts. Religious motifs are unavailable in Hindu mode.

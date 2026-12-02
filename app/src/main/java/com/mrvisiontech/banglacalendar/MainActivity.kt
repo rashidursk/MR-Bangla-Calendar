@@ -193,6 +193,18 @@ class MainActivity : AppCompatActivity() {
    content.addView(TextView(this).apply{text=detail;textSize=13f;setPadding(dp(8),0,dp(8),dp(12))})
   };dialog.show()
  }
+ private fun artworkNames():Array<String> = if(english()) arrayOf("Automatic", "Seasonal", "Time of day", "Bengal landscape", "Mosque", "Night sky", "Ramadan", "Original") else arrayOf("স্বয়ংক্রিয়", "ঋতু অনুযায়ী", "দিনের সময় অনুযায়ী", "গ্রামবাংলা", "মসজিদ", "রাতের আকাশ", "রমজান", "আগের অলংকরণ")
+ private fun artworkChoice(key:String,default:Int){
+  val ids=artworkNames().indices.filter{islamic() || it !in listOf(4,6)}
+  val names=artworkNames();val current=ids.indexOf(prefs.getInt(key,default)).coerceAtLeast(0)
+  android.app.AlertDialog.Builder(this).setTitle(if(english()) "Header artwork" else "হেডার অলংকরণ").setSingleChoiceItems(ids.map{names[it]}.toTypedArray(),current){dialog,i->prefs.edit().putInt(key,ids[i]).apply();dialog.dismiss();render()}.setNegativeButton(if(english()) "Cancel" else "বাতিল",null).show()
+ }
+ private fun artworkLabel(key:String,default:Int):String {val i=prefs.getInt(key,default).coerceIn(0,7);return artworkNames()[if(!islamic() && i in listOf(4,6))0 else i]}
+ private fun decorate(base:android.graphics.drawable.Drawable,key:String,default:Int,original:Int):HeroArtwork {
+  val now=java.time.ZonedDateTime.now(PrayerCountdown.zone)
+  val mode=prefs.getInt(key,default)
+  return HeroArtwork(base,ArtworkPolicy.choose(mode,now.toLocalDate(),now.hour,islamic(),prefs.getInt("hijri_offset",0),original),if(mode in listOf(0,2))ArtworkPolicy.period(now.hour) else -1)
+ }
  private fun render(){
   if(!islamic() && page in islamicPages)page="হোম"
 
@@ -254,7 +266,7 @@ class MainActivity : AppCompatActivity() {
    when(page){
     "হোম","আরও" -> {
      if(page=="হোম") {
-      val today=LocalDate.now();val hero=LinearLayout(this).apply{orientation=1;background=if(style==0) gradient(accent,24) else GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(homeAccent,when(style){2->0xffa21caf.toInt();3->0xffb45309.toInt();5->0xff153e2c.toInt();6->0xff101d2b.toInt();else->tint(homeAccent,Color.BLACK,0.35f)})).apply{cornerRadius=dp(24).toFloat();if(style==5 || style==6)setStroke(dp(1),0xffd4af69.toInt())};setPadding(dp(14),dp(12),dp(14),dp(12))};root.addView(hero,LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,dp(4),0,dp(10))});if(style!=0 && prefs.getBoolean("home_art",true))hero.background=HeroArtwork(hero.background,if(islamic() && style==5)1 else if(style==6)2 else 0)
+      val today=LocalDate.now();val hero=LinearLayout(this).apply{orientation=1;background=if(style==0) gradient(accent,24) else GradientDrawable(GradientDrawable.Orientation.TL_BR,intArrayOf(homeAccent,when(style){2->0xffa21caf.toInt();3->0xffb45309.toInt();5->0xff153e2c.toInt();6->0xff101d2b.toInt();else->tint(homeAccent,Color.BLACK,0.35f)})).apply{cornerRadius=dp(24).toFloat();if(style==5 || style==6)setStroke(dp(1),0xffd4af69.toInt())};setPadding(dp(14),dp(12),dp(14),dp(12))};root.addView(hero,LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,dp(4),0,dp(10))});if(style!=0 && prefs.getBoolean("home_art",true))hero.background=decorate(hero.background,"home_art_mode",0,if(islamic() && style==5)1 else if(style==6)2 else 0)
       label("আজ • ${dateText(today)}",15f,hero).setTextColor(Color.WHITE)
       label(regionalDate(today),if(style==3 || style==5)32f else 28f,hero).setTextColor(Color.WHITE)
       label(regionLabel(today)+(if(islamic() && prefs.getBoolean("home_hijri",true)) " • ${hijri(today)}" else ""),14f,hero).setTextColor(Color.WHITE)
@@ -484,13 +496,14 @@ class MainActivity : AppCompatActivity() {
      fun gt(d:LocalDate)=if(english())d.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy, EEEE",java.util.Locale.ENGLISH)) else dateText(d)+" • "+listOf("সোমবার","মঙ্গলবার","বুধবার","বৃহস্পতিবার","শুক্রবার","শনিবার","রবিবার")[d.dayOfWeek.value-1]
      fun events(d:LocalDate):List<String>{val x=hd(d);return IslamicDays.names(x.get(mf),x.get(field)).map{if(english()) when(it){"আইয়ামে বিজ"->"Ayyam al-Bid";"রমজান শুরু"->"Ramadan begins";"ঈদুল ফিতর"->"Eid al-Fitr";"ঈদুল আজহা"->"Eid al-Adha";"আশুরা"->"Ashura";"তাসুয়া"->"Tasu'a";"আরাফা"->"Day of Arafah";"ইসলামিক নববর্ষ"->"Islamic New Year";"হজ শুরু"->"Hajj begins";"আইয়ামে তাশরিক"->"Days of Tashriq";"মিলাদুন্নবী (প্রচলিত)"->"Mawlid (traditional)";"শবে মেরাজ (প্রচলিত)"->"Isra and Mi'raj (traditional)";"শবে বরাত (আগের সন্ধ্যা)"->"Mid-Shaban (preceding evening)";"কদর অনুসন্ধানের রাত (আগের সন্ধ্যা)"->"Seek Laylat al-Qadr (preceding evening)";else->it} else it}}
      val today=LocalDate.now()
-     val hero=panel();hero.background=if(prefs.getBoolean("hijri_art",true))HeroArtwork(gradient(hc,22),1) else gradient(hc,22);hero.setPadding(dp(12),dp(10),dp(12),dp(12))
+     val hero=panel();hero.background=if(prefs.getBoolean("hijri_art",true))decorate(gradient(hc,22),"hijri_art_mode",4,1) else gradient(hc,22);hero.setPadding(dp(12),dp(10),dp(12),dp(12))
      if(hs==1)label("☾  "+lang("হিজরি ক্যালেন্ডার","Hijri Calendar"),23f,hero).setTextColor(gold) else label(lang("হিজরি ক্যালেন্ডার","Hijri Calendar"),23f,hero).setTextColor(Color.WHITE)
      label(lang("আজকের হিজরি তারিখ","Today's Hijri date"),13f,hero).setTextColor(Color.WHITE)
      label(ht(today),25f,hero).setTextColor(Color.WHITE)
      label(gt(today)+"\n"+regionalDate(today),15f,hero).setTextColor(Color.WHITE)
      settingRow(lang("ডিজাইন নির্বাচন","Calendar style"),styles[hs]){android.app.AlertDialog.Builder(this).setTitle(lang("হিজরি ডিজাইন","Hijri style")).setSingleChoiceItems(styles.toTypedArray(),hs){dialog,which->prefs.edit().putInt("hijri_style",which).apply();dialog.dismiss();render()}.setNegativeButton(lang("বাতিল","Cancel"),null).show()}
      settingRow(lang("অলংকরণ","Decorative artwork"),if(prefs.getBoolean("hijri_art",true))lang("চালু","On") else lang("বন্ধ","Off")){prefs.edit().putBoolean("hijri_art",!prefs.getBoolean("hijri_art",true)).apply();render()}
+     if(prefs.getBoolean("hijri_art",true))settingRow(lang("হেডার অলংকরণ","Header artwork"),artworkLabel("hijri_art_mode",4)){artworkChoice("hijri_art_mode",4)}
      if(h!=null){
       val first=h.with(field,1);val start=LocalDate.from(first).minusDays(offsetDays);val count=h.lengthOfMonth();val offset=start.dayOfWeek.value%7
       fun move(delta:Long){runCatching{LocalDate.from(first.plus(delta,java.time.temporal.ChronoUnit.MONTHS)).minusDays(offsetDays)}.onSuccess{selected=it;render()}}
@@ -542,7 +555,7 @@ class MainActivity : AppCompatActivity() {
      val presetColors=intArrayOf(accent,0xff00695c.toInt(),0xff4338ca.toInt(),0xffb91c1c.toInt(),0xff07549b.toInt(),0xff07523c.toInt(),0xff087e9b.toInt())
      val presets=panel();label(if(prefs.getString("language","bn")=="en") "Dashboard Style" else "ড্যাশবোর্ড ডিজাইন",19f,presets)
      for(i in presetNames.indices){if(i==5 && !islamic())continue;val chosen=prefs.getInt("dashboard_style",0)==i;val preview=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;setPadding(dp(8),dp(8),dp(8),dp(8));isFocusable=true;setOnClickListener{prefs.edit().putInt("dashboard_style",i).apply();go("হোম")}};presets.addView(preview,LinearLayout.LayoutParams(-1,-2));val sample=LinearLayout(this).apply{orientation=1;background=rounded(tint(presetColors[i],Color.WHITE,0.90f),8);setPadding(dp(4),dp(4),dp(4),dp(4))};preview.addView(sample,LinearLayout.LayoutParams(dp(76),dp(54)));sample.addView(android.view.View(this).apply{background=gradient(presetColors[i],5)},LinearLayout.LayoutParams(-1,dp(20)));val mini=LinearLayout(this);sample.addView(mini);repeat(if(i==3)2 else if(i in listOf(1,2,6))4 else 3){mini.addView(android.view.View(this).apply{background=rounded(presetColors[i],3)},LinearLayout.LayoutParams(0,dp(14),1f).apply{setMargins(dp(2),dp(5),dp(2),0)})};val name=TextView(this).apply{text=(if(chosen)"✓  " else "")+presetNames[i];textSize=16f;setTextColor(fg);setPadding(dp(12),0,0,0)};preview.addView(name,LinearLayout.LayoutParams(0,-2,1f))}
-     val card=panel();settingRow(if(prefs.getString("language","bn")=="en") "Dashboard artwork" else "ড্যাশবোর্ড অলংকরণ",if(prefs.getBoolean("home_art",true)) "On / চালু" else "Off / বন্ধ",card){prefs.edit().putBoolean("home_art",!prefs.getBoolean("home_art",true)).apply();render()};for((key,title) in DisplayOptions.home.filter{islamic() || it.first !in listOf("home_hijri","home_prayer")})toggleRow(title,"",key,card)
+     val card=panel();settingRow(if(prefs.getString("language","bn")=="en") "Dashboard artwork" else "ড্যাশবোর্ড অলংকরণ",if(prefs.getBoolean("home_art",true)) "On / চালু" else "Off / বন্ধ",card){prefs.edit().putBoolean("home_art",!prefs.getBoolean("home_art",true)).apply();render()};if(prefs.getBoolean("home_art",true))settingRow(if(english()) "Header artwork" else "হেডার অলংকরণ",artworkLabel("home_art_mode",0),card){artworkChoice("home_art_mode",0)};for((key,title) in DisplayOptions.home.filter{islamic() || it.first !in listOf("home_hijri","home_prayer")})toggleRow(title,"",key,card)
      button("ডিফল্ট বিন্যাস ফিরিয়ে আনুন"){val e=prefs.edit();DisplayOptions.home.forEach{e.remove(it.first)};e.remove("dashboard_style");e.apply();render()}
      button("হোম স্ক্রিন দেখুন"){go("হোম")}
     }
