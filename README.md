@@ -203,3 +203,74 @@ Offline native decorative hero artwork, with independent dashboard and Hijri tog
 
 ### v5.4.4
 Optional offline header artwork: automatic (season, time, fixed-date celebrations, calculated Ramadan/Eid), seasonal, time of day, landscape, mosque, night, Ramadan or original. Dashboard and Hijri choices persist separately; Classic dashboard remains unchanged. Auto artwork updates when the page is rendered; seasonal and clock bands are illustrative, not astronomical or official festival forecasts. Religious motifs are unavailable in Hindu mode.
+
+### v5.4.5
+Dashboard shortcut visibility, pinning, accessible up/down reorder, automatic/compact/medium/large sizes and reset. Changes are local preferences; all services remain available in More subject to calendar mode. Android build/device verification pending. Reorder uses buttons, not drag gestures.
+
+### v5.4.6
+Dashboard shortcut long-press drag reorder, live schematic preview, individual tile height, three local layout profile slots, subtle tile fade. Existing signing and application ID unchanged. Android build and touch testing required.
+
+### v5.4.7
+- Home edit mode and long-press shortcut customization (pin, hide, height, order).
+- Time-based greeting and upcoming special-day countdown; existing prayer countdown now caches per date during a render and uses English labels/numbers when selected.
+- Skip tile entrance animations on same-page refresh. Existing signing and preferences retained.
+- Full Android compilation and device testing still required.
+
+### v5.4.8
+- Four global home widget modes: classic, compact, three dates and next prayer.
+- Four background colors, translucent background, three text sizes; launcher resizing retained.
+- Prayer countdown uses launcher Chronometer; next target refreshes on widget update (nominally 30 minutes), not immediately at prayer boundary. Islamic content requires Muslim mode. Existing widget settings and signing retained.
+
+### v5.4.9
+Custom daily reminder time, individual prayer filters, opt-in festival and calculated Islamic day reminders, lead days, notification icon and Android notification settings. Uses existing best-effort alarms; no exact alarm permission. Festival coverage follows bundled holiday data; no full future-year coverage.
+
+### v5.5.0 — Stability and allocation cleanup
+- Cache solar month starts without changing date calculations.
+- Skip widget preference snapshots when no widget is installed.
+- Avoid redundant countdown TextView updates and repeated profile preference snapshots.
+- Reuse text paint in monthly calendar PDF drawing.
+- Existing backup format, signing and application ID unchanged. No full Android build or device performance benchmark performed.
+- Solar calendar JVM regression: 18,628 dates, 612 month boundaries, 612 ingress events, 12 PAC starts passed.
+
+### v5.5.1 — Calendar and Panjika
+Month/year picker, tithi start estimate, lunar illumination card and landscape monthly Panjika PDF. Existing backup unchanged.
+
+### v5.5.2 — Astronomy Dashboard
+- Panjika and navigation drawer open the astronomy page. Monthly day-by-day moon phase discs, sunrise/sunset chart, moonrise/moonset, day/night duration, estimated sunrise full/new moon tithi countdown, and Ekadashi date reminders.
+- A4 landscape astronomy PDF in Bengali or English. Existing offline models (IST, 2000–2050); diagrams are schematic, not actual sky orientation. Sunrise tithi dates are not certified fasting dates. Reminders use existing daily notification time and fixed Gregorian dates. Backup and signing unchanged.
+- JVM calculation tests: 365 daily rows, leap month, range and countdown. Android build and device tests pending.
+
+### v5.5.3 — Smart Search & Date Tools
+- Toolbar and Tools menu Smart Search: selected-month date, festival, tithi and nakshatra search; Hijri search only in Muslim mode. Direct ISO date lookup accepts Bengali digits. Search history (12) and favorite dates (100) stored locally.
+- Reverse Bengali and Hijri conversion, age and birthday countdown, inclusive/exclusive date difference. February 29 birthdays use February 28 in non-leap years. Reverse Bengali conversion uses built-in regional calendar, not imported overrides. Hijri uses configured offset and calculated calendar.
+- No changes to backup or signing. Search is monthly, not a full-text index; English search depends on available translations. Android build/device validation pending. JVM DateTools checks: 10 passed.
+
+### v5.5.4 — Festival & Holiday Center
+- Year/month filters, category filters, next festival countdown, date-specific favorites, annual PDF and daily reminder integration.
+- Holiday coverage remains limited to the bundled 2026 state records, fixed dates and imported records; classification is based on Bengali keywords. Custom events use the existing reminder page. Backup and signing unchanged.
+
+## v5.5.5
+Local date-keyed prayer and Ramadan fasting checklists; monthly recorded prayer counts; future entries disabled. Existing live countdown, PDFs and signing retained. No new backup features. Android build/device testing pending.
+
+## v5.5.6
+Native circular next-prayer countdown (progress since last prayer), daily and monthly progress bars, synchronized Ramadan day grid, approximate last third of night and Ishraq (+20 minutes after sunrise), Android prayer notification channel sound settings, and prayer PDF grid refinements. Existing tracking preferences and release signing unchanged. Full Android build and device testing pending. Notification sound selection is through Android settings; no bundled adhan audio. Existing prayer adjustments affect the night estimate.
+
+## v5.5.7
+Offline tasbih, custom dhikr, seven-day local totals, Quranic supplications, Qibla distance and alignment feedback. Full Android build pending.
+
+### v5.5.8 — Dua library and Tasbih
+Eight Quranic supplications with verse references, Bengali approximate pronunciation, meanings, categories, search, favorites, per-dua PDF and text sharing, Arabic size preferences. Circular Tasbih progress with four accent options and monthly total (refresh by reopening screen). Existing count keys and signing configuration unchanged. JVM DuaLibrary test: six checks passed. Full Android build and device tests pending.
+
+### v5.5.9 — Premium Calendar and Panjika UI
+- Three calendar visual presets, cell height and font size preferences, Bengali season labels, festival cell highlights, selected date card.
+- Daily Panjika schematic daylight arc (not measured solar altitude or moon trajectory).
+- Monthly calendar PDF uses existing PDF palette and festival highlighting.
+- Existing preferences and signing configuration retained. Android build/device validation pending.
+
+### v5.6.0 — UI and stability release candidate
+- Fixed declaration order for calendar helpers and zero-width buttons in vertical panels.
+- Responsive outer spacing, consistent panel/button radii, navigation label wrapping.
+- Save the actual preview PDF, retaining its theme and rendering; restore pending export path across recreation.
+- Release PDF preview file descriptor on constructor failure and recycle failed-render bitmaps.
+- Added missing PDF action translations. No backup changes; signing and package retained.
+- Full Android build and physical device tests remain required.

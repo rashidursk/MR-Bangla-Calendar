@@ -2,4 +2,6 @@
  <TextView android:id="@+id/widget_date" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="21sp" android:textStyle="bold"/>
  <TextView android:id="@+id/widget_sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#E0F3ED" android:textSize="12sp" android:layout_marginTop="2dp"/>
  <TextView android:id="@+id/widget_astro" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="13sp" android:layout_marginTop="6dp" android:maxLines="4"/>
+ <TextView android:id="@+id/widget_prayer" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="13sp" android:visibility="gone"/>
+ <Chronometer android:id="@+id/widget_countdown" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="18sp" android:countDown="true" android:visibility="gone"/>
 </LinearLayout>

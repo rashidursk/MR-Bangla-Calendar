@@ -33,12 +33,14 @@ object SolarCalendar {
   }
   return null
  }
- private fun start(ym:YearMonth):Start? {
+ private val startCache=mutableMapOf<YearMonth,Start>()
+ @Synchronized private fun start(ym:YearMonth):Start? {
+  startCache[ym]?.let{return it}
   val ing=ingress(ym) ?: return null
   val month=(ym.monthValue+8)%12
   val year=ym.year-(if(ym.monthValue>=4)593 else 594)
   val official=pac.firstOrNull{YearMonth.from(it)==ym}
-  return Start(official ?: ing.date.plusDays(1),month,year)
+  return Start(official ?: ing.date.plusDays(1),month,year).also{startCache[ym]=it}
  }
  fun date(d:LocalDate):BengaliDate? {
   if(d.year !in 2000..2050)return null

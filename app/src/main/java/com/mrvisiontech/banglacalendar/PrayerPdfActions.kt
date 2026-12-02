@@ -22,7 +22,8 @@ object PrayerPdfActions {
  }
  fun preview(file:File):Bitmap {
   val fd=ParcelFileDescriptor.open(file,ParcelFileDescriptor.MODE_READ_ONLY)
-  return PdfRenderer(fd).use{renderer->renderer.openPage(0).use{page->Bitmap.createBitmap(page.width*2,page.height*2,Bitmap.Config.ARGB_8888).apply{eraseColor(android.graphics.Color.WHITE);page.render(this,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)}}}
+  val renderer=try{PdfRenderer(fd)}catch(e:Exception){fd.close();throw e}
+  return renderer.use{r->r.openPage(0).use{page->val bitmap=Bitmap.createBitmap(page.width*2,page.height*2,Bitmap.Config.ARGB_8888);try{bitmap.eraseColor(android.graphics.Color.WHITE);page.render(bitmap,null,null,PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);bitmap}catch(e:Exception){bitmap.recycle();throw e}}}
  }
  fun share(context:Context,file:File,title:String){
   val uri=FileProvider.getUriForFile(context,context.packageName+".pdfprovider",file)

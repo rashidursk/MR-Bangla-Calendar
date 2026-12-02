@@ -1,6 +1,13 @@
 package com.mrvisiontech.banglacalendar
 object UiLanguage {
  private val words=mapOf(
+"তসবিহ ও দোয়া" to "Tasbih & Duas",
+"জিকির নির্বাচন" to "Choose dhikr",
+"নিজস্ব জিকির" to "Custom dhikr",
+"লক্ষ্য নির্বাচন" to "Choose target",
+"রিসেট" to "Reset",
+"আজকের গণনা মুছে ফেলবেন? " to "Clear today’s count?",
+"স্মার্ট অনুসন্ধান" to "Smart Search",
 "আজ" to "Today",
 "আগের বছর" to "Previous year",
 "আগের মাস" to "Previous month",

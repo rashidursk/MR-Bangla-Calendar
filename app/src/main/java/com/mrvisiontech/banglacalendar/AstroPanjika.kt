@@ -85,6 +85,16 @@ object AstroPanjika {
    }
   }
  }
+ /** Beginning of the tithi present at local sunrise, in IST minutes relative to date. */
+ fun tithiStart(date:LocalDate,city:SolarTimes.City):Int? {
+  val initial=indices(date,city)?.tithi ?: return null
+  val rise=SolarTimes.sunriseMinutes(date,city) ?: return null
+  var hi=rise;var lo=hi-5
+  while(lo>=rise-2880 && atMinute(date,lo.toDouble()).tithi==initial){hi=lo;lo-=5}
+  if(lo<rise-2880)return null
+  while(hi-lo>1){val mid=(hi+lo)/2;if(atMinute(date,mid.toDouble()).tithi==initial)hi=mid else lo=mid}
+  return hi
+ }
  fun changeSummary(date:LocalDate,city:SolarTimes.City):List<String> = changes(date,city).map{c->
   val minute=c.minute
   val whenText=if(minute==null) "৪৮ ঘণ্টার মধ্যে পাওয়া যায়নি" else {
