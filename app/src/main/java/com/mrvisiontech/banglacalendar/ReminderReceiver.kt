@@ -28,6 +28,7 @@ class ReminderReceiver : BroadcastReceiver() {
         if(Build.VERSION.SDK_INT>=33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED) return
         val today=LocalDate.now()
         val events=mutableListOf<String>()
+        if(p.getString("calendar_mode", "")=="muslim")p.getString("hijri_reminder_$today",null)?.let{events.add(it)}
         for((key,value) in p.all) {
             if(!key.startsWith("event_") || value !is String) continue
             val date=runCatching{LocalDate.parse(key.removePrefix("event_"))}.getOrNull() ?: continue

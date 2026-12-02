@@ -17,7 +17,7 @@ object PrayerPdfActions {
   root.listFiles()?.filter{System.currentTimeMillis()-it.lastModified()>86400000L}?.forEach{it.delete()}
   val file=File.createTempFile(name.removeSuffix(".pdf")+"-",".pdf",root)
   val pdf=PdfDocument()
-  try {PrayerPdfTable.draw(pdf,report,theme);file.outputStream().use{pdf.writeTo(it)}} catch(e:Exception){file.delete();throw e} finally{pdf.close()}
+  try {if(HijriPdfTable.accepts(report))HijriPdfTable.draw(pdf,report,theme) else PrayerPdfTable.draw(pdf,report,theme);file.outputStream().use{pdf.writeTo(it)}} catch(e:Exception){file.delete();throw e} finally{pdf.close()}
   return file
  }
  fun preview(file:File):Bitmap {
