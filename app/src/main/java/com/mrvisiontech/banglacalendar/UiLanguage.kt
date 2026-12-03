@@ -1,6 +1,34 @@
 package com.mrvisiontech.banglacalendar
 object UiLanguage {
  private val words=mapOf(
+"নির্বাচিত দিন" to "Selected day",
+"তথ্যসূত্র" to "Sources",
+"ব্যক্তিগত ডায়েরি" to "Personal diary",
+"বাংলা তারিখ" to "Bengali date",
+"ইংরেজি তারিখ" to "Gregorian date",
+"হিজরি তারিখ" to "Hijri date",
+"নক্ষত্র" to "Nakshatra",
+"যোগ" to "Yoga",
+"করণ" to "Karana",
+"চন্দ্রোদয়" to "Moonrise",
+"চন্দ্রাস্ত" to "Moonset",
+"দিনের দৈর্ঘ্য" to "Day length",
+"রাতের দৈর্ঘ্য" to "Night length",
+"ক্যালেন্ডার ডিজাইন" to "Calendar design",
+"ক্যালেন্ডার সেলের আকার" to "Calendar cell size",
+"বাংলা • ইংরেজি • হিজরি ক্যালেন্ডার" to "Bengali • Gregorian • Hijri calendar",
+"বাংলা ও ইংরেজি ক্যালেন্ডার" to "Bengali & Gregorian calendar",
+"বাংলা, ইংরেজি ও হিজরি ক্যালেন্ডার" to "Bengali, Gregorian & Hijri calendar",
+"পশ্চিমবঙ্গের পঞ্জিকা যাচাইাধীন।" to "West Bengal Panjika is under verification.",
+"বাংলা তারিখ: PAC / আমদানিকৃত / আনুমানিক; দিন নির্বাচন করে উৎস দেখুন।" to "Bengali dates: PAC / imported / estimated; select a day to view its source.",
+"★ উৎসব / বিশেষ দিন   • ইভেন্ট" to "★ Festival / special day   • Event",
+
+"অ্যাপ থেকে বের হবেন?" to "Exit the app?",
+"ড্যাশবোর্ড ডিজাইন" to "Dashboard style",
+"ড্যাশবোর্ড অলংকরণ" to "Dashboard artwork",
+"হেডার অলংকরণ" to "Header artwork",
+"পঞ্জিকা আপডেট, আমদানি ও Restore" to "Panjika updates, import & restore",
+
 "তসবিহ ও দোয়া" to "Tasbih & Duas",
 "জিকির নির্বাচন" to "Choose dhikr",
 "নিজস্ব জিকির" to "Custom dhikr",
@@ -237,5 +265,12 @@ object UiLanguage {
 "পঞ্জিকার শহর" to "Panjika city",
 "ক্যালেন্ডারে তিথি" to "Tithi in calendar"
 )
+ private val bnMenu=mapOf("About App" to "অ্যাপ সম্পর্কে", "Developer Profile" to "ডেভেলপারের পরিচয়", "Compact" to "কমপ্যাক্ট", "Medium" to "মাঝারি", "Large" to "বড়", "Small" to "ছোট", "Date Converter" to "তারিখ রূপান্তর", "Calendar Mode / ক্যালেন্ডার মোড" to "ক্যালেন্ডার মোড", "Hindu / Muslim" to "হিন্দু / মুসলিম", "Mobile" to "মোবাইল", "Email" to "ইমেল", "পঞ্জিকা আপডেট, আমদানি ও Restore" to "পঞ্জিকা আপডেট, আমদানি ও পুনরুদ্ধার")
+ fun menuLabel(s:String,english:Boolean):String {
+  val prefix=if(s.startsWith("✓ ")) "✓ " else ""
+  val body=s.removePrefix(prefix)
+  return prefix+if(english) translate(body) else bnMenu[body] ?: body
+ }
+ fun digits(s:String,english:Boolean):String=s.map { c -> if(english && c in '০'..'৯') ('0'+(c-'০')) else if(!english && c in '0'..'9') ('০'+(c-'0')) else c }.joinToString("")
  fun translate(s:String):String=words[s] ?: if(s.contains(": ") && words.containsKey(s.substringBefore(": "))) words.getValue(s.substringBefore(": "))+": "+translate(s.substringAfter(": ")) else if(s.startsWith("✓ ")) "✓ "+(words[s.removePrefix("✓ ")] ?: s.removePrefix("✓ ")) else if(s.contains(" • ")) s.split(" • ").joinToString(" • "){words[it] ?: it} else s
 }

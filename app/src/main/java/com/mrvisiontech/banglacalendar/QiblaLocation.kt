@@ -45,7 +45,7 @@ class QiblaLocation(private val context:Context) {
   }
   listener=cb
   var started=false
-  for(provider in providers)if(runCatching{manager.requestLocationUpdates(provider,0L,0f,cb,Looper.getMainLooper())}.isSuccess)started=true
+  for(provider in providers)if(runCatching{manager.requestLocationUpdates(provider,1000L,0f,cb,Looper.getMainLooper())}.isSuccess)started=true
   if(!started){cancel();onStatus(if(cached!=null)"সাম্প্রতিক লোকেশন ব্যবহৃত" else "লোকেশন পাওয়া যায়নি; শহর নির্বাচন করুন");return}
   val task=Runnable{if(token==generation){cancel();onStatus(if(best!=null)"সেরা উপলব্ধ লোকেশন ব্যবহৃত • ${best?.accuracy?.toInt()} m" else "লোকেশন পাওয়া যায়নি; আবার চেষ্টা করুন বা শহর নির্বাচন করুন")}}
   timeout=task;handler.postDelayed(task,25000L)

@@ -1,6 +1,6 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 android { namespace 'com.mrvisiontech.banglacalendar'; compileSdk 35
- defaultConfig { applicationId 'com.mrvisiontech.banglacalendar'; minSdk 26; targetSdk 35; versionCode 86; versionName '5.6.1' }
+ defaultConfig { applicationId 'com.mrvisiontech.banglacalendar'; minSdk 26; targetSdk 35; versionCode 95; versionName '6.0.8' }
  // Release signing is injected by CI; never put private keys in source control.
  signingConfigs {
   release {

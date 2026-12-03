@@ -14,6 +14,8 @@ class ReminderReceiver : BroadcastReceiver() {
             val pi=PendingIntent.getBroadcast(c,22,Intent(c,ReminderReceiver::class.java),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
             alarm.cancel(pi)
             if(!p.getBoolean("daily_notice",false) && !p.getBoolean("festival_notice",false) && !(p.getString("calendar_mode", "")=="muslim" && p.getBoolean("islamic_day_notice",false))) return
+            if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+            if (!c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) return
             val now=ZonedDateTime.now()
             var next=now.toLocalDate().atTime(p.getInt("notice_hour",8).coerceIn(0,23),p.getInt("notice_minute",0).coerceIn(0,59)).atZone(now.zone)
             if(!next.isAfter(now)) next=next.plusDays(1)
@@ -30,13 +32,14 @@ class ReminderReceiver : BroadcastReceiver() {
         val events=mutableListOf<String>()
         p.getString("astro_reminder_$today",null)?.let{events.add(it)}
         if(p.getString("calendar_mode", "")=="muslim")p.getString("hijri_reminder_$today",null)?.let{events.add(it)}
-        for((key,value) in p.all) {
+        val stored = if (p.getBoolean("daily_notice",false)) p.all else emptyMap<String,Any?>()
+        for((key,value) in stored) {
             if(!key.startsWith("event_") || value !is String) continue
             val date=runCatching{LocalDate.parse(key.removePrefix("event_"))}.getOrNull() ?: continue
             if(date!=today && !(p.getBoolean("annual_notice",false) && date.isBefore(today) && MonthDay.from(date)==MonthDay.from(today))) continue
             runCatching { val a=JSONArray(value); for(i in 0 until a.length()) events.add(a.getString(i)) }
         }
-        for((key,value) in p.all){
+        for((key,value) in stored){
             if(key.startsWith("annual_bengali_") && value is String){val e=BengaliAnnual.decode(value);if(e!=null && e.matches(today))events.add("${e.kind}: ${e.title}")}
         }
         val english=p.getString("ui_language","bn")=="en"

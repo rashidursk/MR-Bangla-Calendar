@@ -17,7 +17,7 @@ class MainActivity : AppCompatActivity() {
  private var previewExportFile: String? = null
  private val previewPdfOut=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf")){ uri ->
   val path=previewExportFile;previewExportFile=null
-  if(uri!=null)runCatching{val file=java.io.File(requireNotNull(path));require(file.isFile);contentResolver.openOutputStream(uri)?.use{out->file.inputStream().use{it.copyTo(out)}} ?: error("Cannot open output")}.onSuccess{Toast.makeText(this,tr("PDF সংরক্ষিত"),Toast.LENGTH_LONG).show()}.onFailure{Toast.makeText(this,tr("PDF সংরক্ষণ ব্যর্থ"),Toast.LENGTH_LONG).show()}
+  if(uri!=null)runCatching{val file=PrayerPdfActions.cachedFile(this,requireNotNull(path));contentResolver.openOutputStream(uri)?.use{out->file.inputStream().use{it.copyTo(out)}} ?: error("Cannot open output")}.onSuccess{Toast.makeText(this,tr("PDF সংরক্ষিত"),Toast.LENGTH_LONG).show()}.onFailure{Toast.makeText(this,tr("PDF সংরক্ষণ ব্যর্থ"),Toast.LENGTH_LONG).show()}
  }
  private val dailyPdfOut=registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/pdf")){ uri ->
   if(uri!=null)runCatching {
@@ -67,9 +67,9 @@ class MainActivity : AppCompatActivity() {
     val paint=android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     val tp=android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG)
     val pdfAccent=intArrayOf(0xff087f68.toInt(),0xff194d91.toInt(),0xff303030.toInt(),0xff927126.toInt())[prefs.getInt("pdf_color",0).coerceIn(0,3)];paint.color=pdfAccent;canvas.drawRect(0f,0f,595f,105f,paint)
-    fun line(text:String,x:Float,y:Float,size:Float,color:Int=Color.BLACK){
+    fun line(text:String,x:Float,y:Float,size:Float,color:Int=Color.BLACK,width:Int=540){
      tp.color=color;tp.textSize=size
-     val layout=android.text.StaticLayout.Builder.obtain(text,0,text.length,tp,540).setIncludePad(false).build()
+     val layout=android.text.StaticLayout.Builder.obtain(text,0,text.length,tp,width).setIncludePad(false).build()
      canvas.save();canvas.translate(x,y);layout.draw(canvas);canvas.restore()
     }
     line("MR Bangla Calendar",28f,20f,25f,Color.WHITE)
@@ -78,7 +78,7 @@ class MainActivity : AppCompatActivity() {
     for(c in 0..6) line(days[c],30f+c*77f,125f,14f)
     val offset=exportMonth.atDay(1).dayOfWeek.value%7
     for(i in 0..41){val x=28f+(i%7)*77f;val y=155f+(i/7)*85f;paint.color=0xffdddddd.toInt();paint.style=android.graphics.Paint.Style.STROKE;canvas.drawRect(x,y,x+77f,y+85f,paint);paint.style=android.graphics.Paint.Style.FILL
-     val n=i-offset+1;if(n in 1..exportMonth.lengthOfMonth()){val d=exportMonth.atDay(n);val holiday=specialDays(d).isNotEmpty();if(holiday){paint.color=0xfffff0cf.toInt();canvas.drawRect(x+1,y+1,x+76,y+84,paint)};line(bn(n)+(if(holiday) " ★" else ""),x+7f,y+8f,22f,if(i%7==0 || holiday)0xffb91c1c.toInt() else Color.BLACK);line(regionalDate(d).let{if(it=="তথ্য নেই") "—" else it.substringBefore(' ')},x+7f,y+40f,15f)}
+     val n=i-offset+1;if(n in 1..exportMonth.lengthOfMonth()){val d=exportMonth.atDay(n);val holiday=specialDays(d).isNotEmpty();if(holiday){paint.color=0xfffff0cf.toInt();canvas.drawRect(x+1,y+1,x+76,y+84,paint)};line(bn(n)+(if(holiday) " ★" else ""),x+7f,y+8f,22f,if(i%7==0 || holiday)0xffb91c1c.toInt() else Color.BLACK,63);line(regionalDate(d).let{if(it=="তথ্য নেই") "—" else it.substringBefore(' ')},x+7f,y+40f,15f,width=63)}
     }
     line(if(prefs.getBoolean("west_bengal",true)) "পশ্চিমবঙ্গ • PAC / আমদানি / আনুমানিক" else "বাংলাদেশ নাগরিক ক্যালেন্ডার",28f,690f,15f)
     line("MR VisionTech • Offline • No Ads",28f,755f,14f)
@@ -113,7 +113,7 @@ class MainActivity : AppCompatActivity() {
  private val prefs by lazy { getSharedPreferences("calendar", MODE_PRIVATE) }
  private val months = listOf("জানুয়ারি","ফেব্রুয়ারি","মার্চ","এপ্রিল","মে","জুন","জুলাই","আগস্ট","সেপ্টেম্বর","অক্টোবর","নভেম্বর","ডিসেম্বর")
  private val bnMonths = listOf("বৈশাখ","জ্যৈষ্ঠ","আষাঢ়","শ্রাবণ","ভাদ্র","আশ্বিন","কার্তিক","অগ্রহায়ণ","পৌষ","মাঘ","ফাল্গুন","চৈত্র")
- private fun bn(n:Int) = n.toString().map { if(it in '0'..'9') "০১২৩৪৫৬৭৮৯"[it-'0'] else it }.joinToString("")
+ private fun bn(n:Int) = UiLanguage.digits(n.toString(),false)
  // Bangladesh revised civil calendar, NOT a West Bengal panjika.
  private fun regionalDate(d:LocalDate):String = if(prefs.getBoolean("west_bengal",true)) localPanjika(d)?.optString("বাংলা তারিখ")?.takeIf{it.isNotBlank()} ?: "তথ্য নেই" else bangla(d)
  private fun regionLabel(d:LocalDate=selected):String {
@@ -129,7 +129,7 @@ class MainActivity : AppCompatActivity() {
   var m=0; while(m<11 && days>=lengths[m]) {days-=lengths[m];m++}
   return "${bn(days+1)} ${bnMonths[m]} ${bn(startYear-593)}"
  }
- override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); previewExportFile=savedInstanceState?.getString("preview_export_file"); dailyExportText=savedInstanceState?.getString("daily_export").orEmpty();exportMonth=runCatching{YearMonth.parse(savedInstanceState?.getString("export_month"))}.getOrDefault(exportMonth); page=savedInstanceState?.getString("page") ?: if(intent.getBooleanExtra("open_prayer",false)) "নামাজের সময়" else if(intent.getBooleanExtra("open_panjika",false)) "পঞ্জিকা" else "হোম";savedInstanceState?.let{state->selected=runCatching{LocalDate.parse(state.getString("selected"))}.getOrDefault(selected);month=runCatching{YearMonth.parse(state.getString("month"))}.getOrDefault(month);banglaMonthAnchor=runCatching{LocalDate.parse(state.getString("bangla_month"))}.getOrDefault(banglaMonthAnchor)};onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){override fun handleOnBackPressed(){if(page=="হোম"){isEnabled=false;onBackPressedDispatcher.onBackPressed();isEnabled=true}else{page=if(page.startsWith("সেটিংস •")) "সেটিংস" else if(page in listOf("চন্দ্রতিথি","পঞ্জিকা অনুসন্ধান","জ্যোতির্বিজ্ঞান")) "পঞ্জিকা" else if(page=="সেটিংস" || page=="About App") "আরও" else "হোম";render()}}}); AppCompatDelegate.setDefaultNightMode(prefs.getInt("theme",AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)); render(); if(!prefs.contains("calendar_mode"))chooseMode(); ReminderReceiver.schedule(this); DataSync.schedule(this) }
+ override fun onCreate(savedInstanceState:Bundle?) { super.onCreate(savedInstanceState); previewExportFile=savedInstanceState?.getString("preview_export_file"); dailyExportText=savedInstanceState?.getString("daily_export").orEmpty();exportMonth=runCatching{YearMonth.parse(savedInstanceState?.getString("export_month"))}.getOrDefault(exportMonth); page=savedInstanceState?.getString("page") ?: if(intent.getBooleanExtra("open_prayer",false)) "নামাজের সময়" else if(intent.getBooleanExtra("open_panjika",false)) "পঞ্জিকা" else "হোম";savedInstanceState?.let{state->selected=runCatching{LocalDate.parse(state.getString("selected"))}.getOrDefault(selected);month=runCatching{YearMonth.parse(state.getString("month"))}.getOrDefault(month);banglaMonthAnchor=runCatching{LocalDate.parse(state.getString("bangla_month"))}.getOrDefault(banglaMonthAnchor)};onBackPressedDispatcher.addCallback(this,object:androidx.activity.OnBackPressedCallback(true){override fun handleOnBackPressed(){if(page=="হোম"){com.google.android.material.dialog.MaterialAlertDialogBuilder(this@MainActivity).setTitle(tr("অ্যাপ থেকে বের হবেন? ".trim())).setNegativeButton(tr("না"),null).setPositiveButton(tr("হ্যাঁ")){_,_->finish()}.show()}else{page=if(page.startsWith("সেটিংস •")) "সেটিংস" else if(page in listOf("চন্দ্রতিথি","পঞ্জিকা অনুসন্ধান","জ্যোতির্বিজ্ঞান")) "পঞ্জিকা" else if(page=="সেটিংস" || page=="About App") "আরও" else "হোম";render()}}}); AppCompatDelegate.setDefaultNightMode(prefs.getInt("theme",AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)); render(); if(!prefs.contains("calendar_mode"))chooseMode(); ReminderReceiver.schedule(this); DataSync.schedule(this); val cleanupContext=applicationContext; val protectedPdf=previewExportFile; Thread { runCatching{PrayerPdfActions.cleanup(cleanupContext,protectedPdf)} }.start() }
  private fun panjikaCity()=if(prefs.getBoolean("panjika_use_prayer_geo",false))GeoPrayerStore.place(prefs)?.let{SolarTimes.City(it.name,it.lat,it.lon)} ?: SolarTimes.cities[0] else SolarTimes.cities[prefs.getInt("panjika_city",0).coerceIn(0,SolarTimes.cities.lastIndex)]
  private fun choosePanjikaCity(){android.app.AlertDialog.Builder(this).setTitle(tr("পঞ্জিকার শহর (IST)")).setSingleChoiceItems(SolarTimes.cities.map{it.name}.toTypedArray(),prefs.getInt("panjika_city",0).coerceIn(0,SolarTimes.cities.lastIndex)){dialog,i->prefs.edit().putInt("panjika_city",i).putBoolean("panjika_use_prayer_geo",false).apply();dialog.dismiss();render()}.apply{if(islamic())setNeutralButton(tr("নামাজের অবস্থান")){_,_->if(GeoPrayerStore.place(prefs)!=null){prefs.edit().putBoolean("panjika_use_prayer_geo",true).apply();render()}else Toast.makeText(this@MainActivity,"প্রথমে নামাজের অবস্থান নির্বাচন করুন",Toast.LENGTH_SHORT).show()}}.setNegativeButton(tr("বন্ধ"),null).show()}
  private fun dailyReport(d:LocalDate,city:SolarTimes.City):String = buildString {
@@ -167,12 +167,12 @@ class MainActivity : AppCompatActivity() {
  private var homeEdit=false
  private val prayerDayCache=mutableMapOf<LocalDate,String?>()
  private val prayerViews=mutableListOf<Pair<TextView,Boolean>>()
- private val prayerTick=object:Runnable{override fun run(){if(!prayerActive || isDestroyed)return;updatePrayerViews();if(prayerViews.isNotEmpty())prayerHandler.postDelayed(this,1000)}}
- override fun onResume(){super.onResume();prayerDayCache.clear();prayerActive=true;prayerGpsAttempted=false;if(islamic() && prefs.contains("calendar_mode") && page in listOf("হোম","নামাজের সময়","রমজান ক্যালেন্ডার") && GeoPrayerStore.auto(prefs) && prayerLocation.permitted())startPrayerGps(false);PrayerNotice.schedule(this);startPrayerTick();if(page=="কিবলা" && qiblaAuto && qiblaLocation.permitted())qiblaRefresh?.invoke()}
+ private val prayerTick=object:Runnable{override fun run(){if(!prayerActive || isDestroyed)return;updatePrayerViews();if(prayerViews.isNotEmpty() || prayerRings.isNotEmpty())prayerHandler.postDelayed(this,1000)}}
+ override fun onResume(){super.onResume();prayerDayCache.clear();prayerActive=true;prayerGpsAttempted=false;if(islamic() && prefs.contains("calendar_mode") && page in listOf("হোম","নামাজের সময়","রমজান ক্যালেন্ডার") && GeoPrayerStore.auto(prefs) && prayerLocation.permitted())startPrayerGps(false);PrayerNotice.schedule(this);ReminderReceiver.schedule(this);startPrayerTick();if(page=="কিবলা" && qiblaAuto && qiblaLocation.permitted())qiblaRefresh?.invoke()}
  override fun onPause(){prayerLocation.cancel();qiblaLocation.cancel();prayerActive=false;prayerHandler.removeCallbacks(prayerTick);super.onPause()}
  override fun onDestroy(){prayerLocation.cancel();placeSearchGeneration++;manualSyncGeneration++;qiblaLocation.cancel();qiblaRefresh=null;qiblaStatus=null;prayerActive=false;prayerHandler.removeCallbacks(prayerTick);prayerViews.clear();prayerRings.clear();super.onDestroy()}
  override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray){super.onRequestPermissionsResult(requestCode,permissions,grantResults);if(requestCode==44 || requestCode==42){PrayerNotice.schedule(this);ReminderReceiver.schedule(this)};if(requestCode==46 && islamic()){if(prayerLocation.permitted())startPrayerGps(false,true) else {prayerGpsStatus="লোকেশন অনুমতি নেই; সংরক্ষিত অবস্থান বা গ্রাম নির্বাচন করুন";if(page=="নামাজের সময়")render()}};if(requestCode==45 && page=="কিবলা"){if(qiblaLocation.permitted())qiblaRefresh?.invoke() else qiblaStatus?.text="লোকেশনের অনুমতি দেওয়া হয়নি; শহর নির্বাচন করুন অথবা আবার চেষ্টা করুন"}}
- private fun startPrayerTick(){prayerHandler.removeCallbacks(prayerTick);if(prayerViews.isNotEmpty()){updatePrayerViews();if(prayerActive)prayerHandler.postDelayed(prayerTick,1000)}}
+ private fun startPrayerTick(){prayerHandler.removeCallbacks(prayerTick);if(prayerViews.isNotEmpty() || prayerRings.isNotEmpty()){updatePrayerViews();if(prayerActive)prayerHandler.postDelayed(prayerTick,1000)}}
  private fun updatePrayerViews(){
   val now=java.time.ZonedDateTime.now(PrayerCountdown.zone);val city=GeoPrayerStore.place(prefs)?.name ?: "লোকেশন নির্বাচন করুন"
   val cache=prayerDayCache
@@ -203,7 +203,7 @@ class MainActivity : AppCompatActivity() {
  private val islamicPages=setOf("হিজরি","নামাজের সময়","রমজান ক্যালেন্ডার","কিবলা","তসবিহ ও দোয়া","সেটিংস • ইসলামিক")
  private fun english()=prefs.getString("ui_language","bn")=="en"
  private fun tr(value:String):String=if(english()) UiLanguage.translate(value) else value
- private fun chooseLanguage(){android.app.AlertDialog.Builder(this).setTitle(tr("Language / ভাষা")).setSingleChoiceItems(arrayOf("বাংলা","English"),if(english())1 else 0){dialog,i->prefs.edit().putString("ui_language",if(i==1)"en" else "bn").apply();dialog.dismiss();render()}.show()}
+ private fun chooseLanguage(){android.app.AlertDialog.Builder(this).setTitle(if(english()) "Language" else "ভাষা").setSingleChoiceItems(arrayOf("বাংলা","English"),if(english())1 else 0){dialog,i->prefs.edit().putString("ui_language",if(i==1)"en" else "bn").apply();dialog.dismiss();render()}.show()}
  private fun islamic()=prefs.getString("calendar_mode", "") == "muslim"
  private fun chooseMode(){
   val content=LinearLayout(this).apply{orientation=1;setPadding(dp(24),dp(16),dp(24),dp(16))}
@@ -211,7 +211,7 @@ class MainActivity : AppCompatActivity() {
   content.addView(TextView(this).apply{text=if(english()) "Choose the services you want to see. You can change this later in Settings." else "আপনার পছন্দের পরিষেবা নির্বাচন করুন। পরে সেটিংস থেকে পরিবর্তন করা যাবে।";textSize=16f;setPadding(0,dp(12),0,dp(12))})
   val dialog=com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle("MR Bangla Calendar").setView(content).setCancelable(prefs.contains("calendar_mode")).create()
   for((mode,title,detail) in listOf(Triple("hindu","হিন্দু / Hindu",if(english()) "Calendar, Panjika and general holidays" else "ক্যালেন্ডার, পঞ্জিকা ও সাধারণ ছুটি"),Triple("muslim","মুসলিম / Muslim",if(english()) "All services including prayer and Hijri" else "নামাজ ও হিজরিসহ সমস্ত পরিষেবা"))){
-   content.addView(MaterialButton(this).apply{text=title;setOnClickListener{prefs.edit().putString("calendar_mode",mode).apply();if(mode=="hindu"){prayerLocation.cancel();qiblaLocation.cancel();placeSearchGeneration++;getSystemService(android.app.NotificationManager::class.java).cancel(440)};PrayerNotice.schedule(this@MainActivity);page="হোম";dialog.dismiss();render()}},LinearLayout.LayoutParams(-1,dp(56)))
+   content.addView(MaterialButton(this).apply{text=if(english()) title.substringAfter(" / ") else title.substringBefore(" / ");isAllCaps=false;setOnClickListener{prefs.edit().putString("calendar_mode",mode).apply();if(mode=="hindu"){prayerLocation.cancel();qiblaLocation.cancel();placeSearchGeneration++;getSystemService(android.app.NotificationManager::class.java).cancel(440)};PrayerNotice.schedule(this@MainActivity);page="হোম";dialog.dismiss();render()}},LinearLayout.LayoutParams(-1,dp(56)))
    content.addView(TextView(this).apply{text=detail;textSize=13f;setPadding(dp(8),0,dp(8),dp(12))})
   };dialog.show()
  }
@@ -243,17 +243,19 @@ class MainActivity : AppCompatActivity() {
   val black = dark && prefs.getBoolean("amoled",false)
   val fg=if(dark) Color.WHITE else Color.rgb(22,45,48)
   val homeBackground=if(black) Color.BLACK else if(dark) 0xff101d2b.toInt() else if(style==0) 0xffeff7f5.toInt() else tint(homeAccent,Color.WHITE,0.94f)
-  val sidePadding=if(resources.configuration.screenWidthDp<360) 8 else if(resources.configuration.screenWidthDp>=600) 24 else 16
+  val compactScreen=resources.configuration.screenWidthDp<360 || resources.configuration.fontScale>=1.3f
+  val motionEnabled=android.animation.ValueAnimator.areAnimatorsEnabled()
+  val sidePadding=if(compactScreen) 8 else if(resources.configuration.screenWidthDp>=600) 24 else 16
   val root=LinearLayout(this).apply {orientation=1;setPadding(dp(sidePadding),dp(4),dp(sidePadding),dp(16));setBackgroundColor(homeBackground)}
   val shell=LinearLayout(this).apply{orientation=1;setBackgroundColor(homeBackground)}
   window.statusBarColor=Color.TRANSPARENT; window.navigationBarColor=Color.TRANSPARENT
   androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window,false)
   androidx.core.view.WindowCompat.getInsetsController(window,window.decorView).apply {isAppearanceLightStatusBars=!dark;isAppearanceLightNavigationBars=!dark}
-  val scroll=ScrollView(this).apply {addView(root);isFillViewport=true;isVerticalScrollBarEnabled=false;clipToPadding=false};shell.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(shell);if(changedPage){root.alpha=0f;root.translationY=dp(8).toFloat();root.animate().alpha(1f).translationY(0f).setDuration(180).start()}
+  val scroll=ScrollView(this).apply {addView(root);isFillViewport=true;isVerticalScrollBarEnabled=false;clipToPadding=false};shell.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(shell);if(changedPage && motionEnabled){root.alpha=0f;root.animate().alpha(1f).setDuration(120).start()}
   androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(shell){v,insets->val bars=insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars() or androidx.core.view.WindowInsetsCompat.Type.displayCutout());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);insets};androidx.core.view.ViewCompat.requestApplyInsets(shell)
   val bottom=LinearLayout(this).apply{setBackgroundColor(if(black) Color.BLACK else if(dark) 0xff25323b.toInt() else Color.WHITE)};shell.addView(bottom)
   val navItems=listOf("হোম" to "⌂","ক্যালেন্ডার" to "▦","পঞ্জিকা" to "▤","আরও" to "⋯")
-  for((index,entry) in navItems.withIndex()){bottom.addView(LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;contentDescription=tr(entry.first);val item=entry.first;val active=page==item || (item=="আরও" && page !in listOf("হোম","ক্যালেন্ডার","পঞ্জিকা"));addView(ImageView(this@MainActivity).apply{setImageResource(listOf(R.drawable.nav_0,R.drawable.nav_1,R.drawable.nav_2,R.drawable.nav_3)[index]);setColorFilter(if(active && !dark)accent else fg);setPadding(dp(16),dp(4),dp(16),dp(4));if(active)background=rounded(if(dark)0xff35434a.toInt() else 0xffd6eee5.toInt(),20)},LinearLayout.LayoutParams(dp(56),dp(32)));addView(TextView(this@MainActivity).apply{text=tr(item);textSize=11f;gravity=Gravity.CENTER;maxLines=2;setTextColor(fg)});setOnClickListener{page=item;render()}},LinearLayout.LayoutParams(0,dp(68),1f))}
+  for((index,entry) in navItems.withIndex()){bottom.addView(LinearLayout(this).apply{orientation=1;gravity=Gravity.CENTER;minimumHeight=dp(64);setPadding(0,dp(4),0,dp(4));contentDescription=tr(entry.first);val item=entry.first;val active=page==item || (item=="আরও" && page !in listOf("হোম","ক্যালেন্ডার","পঞ্জিকা"));addView(ImageView(this@MainActivity).apply{setImageResource(listOf(R.drawable.nav_0,R.drawable.nav_1,R.drawable.nav_2,R.drawable.nav_3)[index]);setColorFilter(if(active && !dark)accent else fg);setPadding(dp(16),dp(4),dp(16),dp(4));if(active)background=rounded(if(dark)0xff35434a.toInt() else 0xffd6eee5.toInt(),20)},LinearLayout.LayoutParams(dp(56),dp(32)));addView(TextView(this@MainActivity).apply{text=tr(item);textSize=11f;gravity=Gravity.CENTER;maxLines=2;setTextColor(fg)});setOnClickListener{page=item;render()}},LinearLayout.LayoutParams(0,-2,1f).apply{gravity=Gravity.CENTER_VERTICAL})}
   fun label(s:String,size:Float, parent:LinearLayout=root):TextView=TextView(this).apply{text=tr(s);textSize=size;typeface=android.graphics.Typeface.create(listOf("sans-serif","sans-serif","serif")[prefs.getInt("font_style",0).coerceIn(0,2)],0);setTextColor(fg);setPadding(dp(8),dp(6),dp(8),dp(6));if(size>=19f)setTypeface(typeface,android.graphics.Typeface.BOLD);parent.addView(this)}
   val surface=if(black)0xff171717.toInt() else if(dark)0xff25323b.toInt() else Color.WHITE
   fun homeText(b:String,e:String)=if(english())e else b
@@ -292,13 +294,13 @@ class MainActivity : AppCompatActivity() {
   }
   fun panel(parent:LinearLayout=root):LinearLayout=LinearLayout(this).apply{orientation=1;background=rounded(surface,20);setPadding(dp(8),dp(6),dp(8),dp(6));parent.addView(this,LinearLayout.LayoutParams(-1,-2).apply{setMargins(0,dp(4),0,dp(10))})}
   fun settingRow(title:String,detail:String="",parent:LinearLayout=root,icon:Int=R.drawable.nav_11,action:()->Unit){
-   val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(62);setPadding(dp(10),dp(8),dp(10),dp(8));isClickable=true;isFocusable=true;val value=android.util.TypedValue();theme.resolveAttribute(android.R.attr.selectableItemBackground,value,true);if(value.resourceId!=0)setBackgroundResource(value.resourceId)}
-   parent.addView(row,LinearLayout.LayoutParams(-1,-2));row.addView(ImageView(this).apply{setImageResource(icon);setColorFilter(if(dark)fg else accent);setPadding(dp(8),dp(8),dp(8),dp(8));background=rounded(if(dark)0xff35434a.toInt() else 0xffe1f0ec.toInt(),12)},LinearLayout.LayoutParams(dp(40),dp(40)))
-   val texts=LinearLayout(this).apply{orientation=1;setPadding(dp(12),0,dp(8),0)};row.addView(texts,LinearLayout.LayoutParams(0,-2,1f));label(title,16f,texts).apply{setPadding(0,0,0,0);setTypeface(typeface,android.graphics.Typeface.BOLD)};if(detail.isNotBlank())label(detail,13f,texts).apply{setPadding(0,dp(3),0,0);alpha=0.78f};label("›",24f,row).apply{alpha=0.65f};row.setOnClickListener{action()}
+   val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;minimumHeight=dp(54);setPadding(dp(8),dp(5),dp(8),dp(5));isClickable=true;isFocusable=true;val value=android.util.TypedValue();theme.resolveAttribute(android.R.attr.selectableItemBackground,value,true);if(value.resourceId!=0)setBackgroundResource(value.resourceId)}
+   parent.addView(row,LinearLayout.LayoutParams(-1,-2));row.addView(ImageView(this).apply{setImageResource(icon);setColorFilter(if(dark)fg else accent);setPadding(dp(8),dp(8),dp(8),dp(8));background=rounded(if(dark)0xff35434a.toInt() else 0xffe1f0ec.toInt(),12)},LinearLayout.LayoutParams(dp(36),dp(36)))
+   val texts=LinearLayout(this).apply{orientation=1;setPadding(dp(12),0,dp(8),0)};row.addView(texts,LinearLayout.LayoutParams(0,-2,1f));label(UiLanguage.menuLabel(title,english()),15f,texts).apply{setPadding(0,0,0,0);setTypeface(typeface,android.graphics.Typeface.BOLD)};if(detail.isNotBlank())label(UiLanguage.menuLabel(detail,english()),12f,texts).apply{setPadding(0,dp(3),0,0);alpha=if(dark)0.90f else 0.78f};label("›",24f,row).apply{alpha=if(dark)0.85f else 0.65f};row.setOnClickListener{action()}
   }
   fun toggleRow(title:String,detail:String,key:String,parent:LinearLayout,default:Boolean=true){
-   val item=com.google.android.material.materialswitch.MaterialSwitch(this).apply{text=tr(title);setTextColor(fg);textSize=16f;minimumHeight=dp(54);setPadding(dp(10),dp(4),dp(10),dp(4));isChecked=prefs.getBoolean(key,default)}
-   parent.addView(item,LinearLayout.LayoutParams(-1,-2));if(detail.isNotBlank())label(detail,12f,parent).apply{alpha=0.75f;setPadding(dp(10),0,dp(10),dp(8))}
+   val item=com.google.android.material.materialswitch.MaterialSwitch(this).apply{text=tr(title);setTextColor(fg);textSize=16f;minimumHeight=dp(48);setPadding(dp(8),dp(3),dp(8),dp(3));isChecked=prefs.getBoolean(key,default)}
+   parent.addView(item,LinearLayout.LayoutParams(-1,-2));if(detail.isNotBlank())label(detail,12f,parent).apply{alpha=if(dark)0.90f else 0.75f;setPadding(dp(10),0,dp(10),dp(8))}
    item.setOnCheckedChangeListener{_,checked->prefs.edit().putBoolean(key,checked).apply();if(key.startsWith("widget_"))CalendarWidget.refreshIfChanged(this)}
   }
   fun menuGroups(parent:LinearLayout,includeHome:Boolean=false,close:()->Unit={}){
@@ -337,7 +339,7 @@ class MainActivity : AppCompatActivity() {
       if(homeEdit){label(homeText("কার্ডে চাপ দিয়ে সম্পাদনা করুন।","Tap a card to customize it."),13f);button(homeText("সব কার্ড ও বিন্যাস সেটিংস","All cards and layout settings")){go("সেটিংস • ড্যাশবোর্ড")}}
       val quick=listOf("ক্যালেন্ডার" to R.drawable.nav_1,"পঞ্জিকা" to R.drawable.nav_2,"উৎসব ও ছুটি" to R.drawable.nav_9,"নামাজের সময়" to R.drawable.nav_10,"কিবলা" to R.drawable.dashboard_compass,"রিমাইন্ডার" to R.drawable.nav_8) + (if(style in listOf(1,2,4,5,6)) listOf("হিজরি" to R.drawable.nav_4,"রমজান ক্যালেন্ডার" to R.drawable.nav_4,"ডায়েরি" to R.drawable.nav_7,"Date Converter" to R.drawable.nav_5) else emptyList())
       val cardSize=prefs.getInt("home_card_size",0).coerceIn(0,3)
-      val columns=when(cardSize){1->4;2->3;3->2;else->when(style){1,2,6->4;3->2;else->3}}
+      val columns=when(cardSize){1->4;2->3;3->2;else->when(style){1,2,6->4;3->2;else->3}}.coerceAtMost(if(compactScreen) 2 else 4)
       val tileColors=intArrayOf(0xff1262a3.toInt(),0xff7938a9.toInt(),0xffba285c.toInt(),0xff087f68.toInt(),0xff1666b4.toInt(),0xffb65b13.toInt())
       val pinned=shortcutPrefs("home_shortcut_pinned")
       val hidden=shortcutPrefs("home_shortcut_hidden")
@@ -345,13 +347,13 @@ class MainActivity : AppCompatActivity() {
       val base=if(custom) shortcutOrder() else quick.map{it.first}
       val visible=(pinned+base).distinct().filter{it !in hidden && (islamic() || it !in islamicPages)}.mapNotNull{id->shortcutCatalog.firstOrNull{it.first==id}}
       for(group in visible.chunked(columns)){
-       val r=LinearLayout(this);root.addView(r)
+       val r=LinearLayout(this);root.addView(r,LinearLayout.LayoutParams(-1,-2))
        for((item,icon) in group){
         val tileColor=if(style in listOf(2,3,4,6))tileColors[shortcutIds.indexOf(item).coerceAtLeast(0)%tileColors.size] else homeAccent
         val tile=LinearLayout(this).apply{orientation=if(style==3)0 else 1;gravity=Gravity.CENTER;setPadding(dp(5),dp(8),dp(5),dp(8));background=if(style==0)rounded(surface,16) else GradientDrawable().apply{setColor(if(dark)0xff203347.toInt() else tint(tileColor,Color.WHITE,0.94f));cornerRadius=dp(18).toFloat();setStroke(dp(1),if(dark)tint(tileColor,Color.WHITE,0.25f) else tint(tileColor,Color.WHITE,0.82f))};contentDescription=tr(item);isFocusable=true
          addView(ImageView(this@MainActivity).apply{setImageResource(icon);setColorFilter(if(style==1 || style==5)tileColor else Color.WHITE);setPadding(dp(8),dp(8),dp(8),dp(8));background=if(style==1 || style==5)rounded(tint(tileColor,Color.WHITE,0.88f),12) else gradient(tileColor,12)},LinearLayout.LayoutParams(dp(38),dp(38)))
          addView(TextView(this@MainActivity).apply{text=tr(item);textSize=if(columns==4)12f else 13f;gravity=Gravity.CENTER;setTextColor(fg);setPadding(dp(3),dp(5),dp(3),0)},if(style==3)LinearLayout.LayoutParams(0,-2,1f) else LinearLayout.LayoutParams(-1,-2));setOnClickListener{if(homeEdit)editTile(item) else go(item)};setOnLongClickListener{editTile(item);true}}
-        if(changedPage && !homeEdit){tile.alpha=0.85f;tile.animate().alpha(1f).setDuration(160L).start()};r.addView(tile,LinearLayout.LayoutParams(0,dp(tileHeight(item,when(cardSize){1->88;2->104;3->120;else->if(style==3)76 else if(style==0)90 else 100})),1f).apply{setMargins(dp(3),dp(4),dp(3),dp(4))})
+        tile.minimumHeight=dp(tileHeight(item,when(cardSize){1->88;2->104;3->120;else->if(style==3)76 else if(style==0)90 else 100}));r.addView(tile,LinearLayout.LayoutParams(0,-1,1f).apply{setMargins(dp(3),dp(4),dp(3),dp(4))})
        };repeat(columns-group.size){r.addView(android.view.View(this),LinearLayout.LayoutParams(0,1,1f))}
       }
       }
@@ -790,9 +792,9 @@ class MainActivity : AppCompatActivity() {
      label("নিজের মতো হোম স্ক্রিন",20f);label("মূল বাংলা তারিখ ও সব পরিষেবার লিংক সব সময় থাকবে।",14f)
      val presetNames=arrayOf("Classic (Original)","Minimal Teal","Modern Gradient","Festive Colorful","Royal Material","Islamic Elegant","Dark Premium")
      val presetColors=intArrayOf(accent,0xff00695c.toInt(),0xff4338ca.toInt(),0xffb91c1c.toInt(),0xff07549b.toInt(),0xff07523c.toInt(),0xff087e9b.toInt())
-     val presets=panel();label(if(prefs.getString("language","bn")=="en") "Dashboard Style" else "ড্যাশবোর্ড ডিজাইন",19f,presets)
+     val presets=panel();label(if(english()) "Dashboard Style" else "ড্যাশবোর্ড ডিজাইন",19f,presets)
      for(i in presetNames.indices){if(i==5 && !islamic())continue;val chosen=prefs.getInt("dashboard_style",0)==i;val preview=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;setPadding(dp(8),dp(8),dp(8),dp(8));isFocusable=true;setOnClickListener{prefs.edit().putInt("dashboard_style",i).apply();go("হোম")}};presets.addView(preview,LinearLayout.LayoutParams(-1,-2));val sample=LinearLayout(this).apply{orientation=1;background=rounded(tint(presetColors[i],Color.WHITE,0.90f),8);setPadding(dp(4),dp(4),dp(4),dp(4))};preview.addView(sample,LinearLayout.LayoutParams(dp(76),dp(54)));sample.addView(android.view.View(this).apply{background=gradient(presetColors[i],5)},LinearLayout.LayoutParams(-1,dp(20)));val mini=LinearLayout(this);sample.addView(mini);repeat(if(i==3)2 else if(i in listOf(1,2,6))4 else 3){mini.addView(android.view.View(this).apply{background=rounded(presetColors[i],3)},LinearLayout.LayoutParams(0,dp(14),1f).apply{setMargins(dp(2),dp(5),dp(2),0)})};val name=TextView(this).apply{text=(if(chosen)"✓  " else "")+presetNames[i];textSize=16f;setTextColor(fg);setPadding(dp(12),0,0,0)};preview.addView(name,LinearLayout.LayoutParams(0,-2,1f))}
-     val card=panel();settingRow(if(prefs.getString("language","bn")=="en") "Dashboard artwork" else "ড্যাশবোর্ড অলংকরণ",if(prefs.getBoolean("home_art",true)) "On / চালু" else "Off / বন্ধ",card){prefs.edit().putBoolean("home_art",!prefs.getBoolean("home_art",true)).apply();render()};if(prefs.getBoolean("home_art",true))settingRow(if(english()) "Header artwork" else "হেডার অলংকরণ",artworkLabel("home_art_mode",0),card){artworkChoice("home_art_mode",0)};for((key,title) in DisplayOptions.home.filter{islamic() || it.first !in listOf("home_hijri","home_prayer")})toggleRow(title,"",key,card)
+     val card=panel();settingRow(if(english()) "Dashboard artwork" else "ড্যাশবোর্ড অলংকরণ",if(prefs.getBoolean("home_art",true)) homeText("চালু","On") else homeText("বন্ধ","Off"),card){prefs.edit().putBoolean("home_art",!prefs.getBoolean("home_art",true)).apply();render()};if(prefs.getBoolean("home_art",true))settingRow(if(english()) "Header artwork" else "হেডার অলংকরণ",artworkLabel("home_art_mode",0),card){artworkChoice("home_art_mode",0)};for((key,title) in DisplayOptions.home.filter{islamic() || it.first !in listOf("home_hijri","home_prayer")})toggleRow(title,"",key,card)
      fun dashboardLang(b:String,e:String)=if(english())e else b
      val customize=panel();label(dashboardLang("শর্টকাট সাজান","Customize shortcuts"),19f,customize)
      val profileKeys=listOf("home_shortcut_order","home_shortcut_hidden","home_shortcut_pinned","home_card_size","dashboard_style","home_tile_heights")
@@ -860,7 +862,7 @@ class MainActivity : AppCompatActivity() {
     "সেটিংস • ইসলামিক" -> {settingRow("নামাজের গণনাপদ্ধতি ও আসর","Calculation Method • Hanafi / Shafi"){prayerSettings()};settingRow("নামাজের সময়","GPS, গ্রাম ও অফলাইন সময়সূচি"){go("নামাজের সময়")};settingRow("কিবলা","স্বয়ংক্রিয় লোকেশন ও লাইভ কম্পাস"){go("কিবলা")}}
     "সেটিংস • ডেটা ও ব্যাকআপ" -> {settingRow("পঞ্জিকা আপডেট উৎস"){syncDialog()};settingRow("স্বয়ংক্রিয় পঞ্জিকা আপডেট: "+if(prefs.getBoolean("auto_sync",false)) "ON" else "OFF"){prefs.edit().putBoolean("auto_sync",!prefs.getBoolean("auto_sync",false)).apply();DataSync.schedule(this);render()};label("সর্বশেষ Sync: "+(prefs.getString("sync_status","এখনও হয়নি") ?: ""),14f);settingRow("পঞ্জিকা Backup"){panjikaBackup.launch("MR-Panjika-backup.json")};settingRow("পঞ্জিকা Restore (পুরোনো তথ্য রেখে)"){panjikaRestore.launch(arrayOf("application/json","text/plain"))};settingRow("ডায়েরি ও ইভেন্ট Backup"){backupOut.launch("MR-Calendar-backup.json")};settingRow("Backup Restore"){backupIn.launch(arrayOf("application/json","text/plain"))};settingRow("পঞ্জিকা JSON আমদানি"){panjikaImport.launch(arrayOf("application/json","text/plain"))};settingRow("পঞ্জিকা ডেটা Coverage"){coverageDialog()};settingRow("সরকারি পঞ্চাঙ্গ • PAC"){openSource("https://packolkata.imd.gov.in/")}}
 
-    "About App" -> {root.addView(ImageView(this).apply{setImageResource(R.mipmap.ic_launcher);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(-1,dp(160)));label("MR Bangla Calendar v5.6.1\nDeveloped by MR VisionTech\nOffline • No Ads",20f).apply{gravity=Gravity.CENTER;background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)};label((if(islamic()) "বাংলা, ইংরেজি ও হিজরি ক্যালেন্ডার" else "বাংলা ও ইংরেজি ক্যালেন্ডার")+"\nব্যক্তিগত ডায়েরি • রিমাইন্ডার • PDF",16f);label("তথ্যসূত্র: PAC • সৌর গণনা\nপশ্চিমবঙ্গের পঞ্জিকা যাচাইাধীন।",14f);val developer=panel();label("Developer Profile",20f,developer);label("Rashidur Rahman • MR VisionTech",18f,developer);settingRow("+91 9153330300","Mobile",developer){runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL,android.net.Uri.parse("tel:+919153330300")))}};settingRow("me@rashidur.com","Email",developer){runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO,android.net.Uri.parse("mailto:me@rashidur.com")))}}}
+    "About App" -> {root.addView(ImageView(this).apply{setImageResource(R.mipmap.ic_launcher);scaleType=ImageView.ScaleType.FIT_CENTER},LinearLayout.LayoutParams(-1,dp(160)));label("MR Bangla Calendar v6.0.8\n"+homeText("MR VisionTech দ্বারা তৈরি\nঅফলাইন • বিজ্ঞাপনমুক্ত","Developed by MR VisionTech\nOffline • No Ads"),20f).apply{gravity=Gravity.CENTER;background=rounded(if(dark)0xff25323b.toInt() else Color.WHITE)};label((if(islamic()) homeText("বাংলা, ইংরেজি ও হিজরি ক্যালেন্ডার","Bengali, Gregorian & Hijri calendar") else homeText("বাংলা ও ইংরেজি ক্যালেন্ডার","Bengali & Gregorian calendar"))+"\n"+homeText("ব্যক্তিগত ডায়েরি • রিমাইন্ডার • PDF","Personal diary • Reminders • PDF"),16f);label(homeText("তথ্যসূত্র: PAC • সৌর গণনা\nপশ্চিমবঙ্গের পঞ্জিকা যাচাইাধীন।","Sources: PAC • Solar calculation\nWest Bengal Panjika is under verification."),14f);val developer=panel();label(homeText("ডেভেলপারের পরিচয়","Developer Profile"),20f,developer);label("Rashidur Rahman • MR VisionTech",18f,developer);settingRow("+91 9153330300","Mobile",developer){runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL,android.net.Uri.parse("tel:+919153330300")))}};settingRow("me@rashidur.com","Email",developer){runCatching{startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO,android.net.Uri.parse("mailto:me@rashidur.com")))}}}
     else -> label("$page\nযাচাইকৃত তথ্য এখনও যুক্ত হয়নি।",20f)
    };return
   }
@@ -1022,14 +1024,14 @@ class MainActivity : AppCompatActivity() {
 
   runCatching {
    val file=PrayerPdfActions.create(this,report,theme,name)
-   val bitmap=PrayerPdfActions.preview(file)
+   val bitmap=PrayerPdfActions.preview(file,resources.displayMetrics.widthPixels)
    val content=LinearLayout(this).apply{orientation=1;setPadding(dp(12),dp(8),dp(12),dp(8))}
    val image=ImageView(this).apply{setImageBitmap(bitmap);adjustViewBounds=true;scaleType=ImageView.ScaleType.FIT_CENTER;contentDescription=tr("PDF প্রিভিউ")}
    content.addView(ScrollView(this).apply{addView(image)},LinearLayout.LayoutParams(-1,0,1f))
    val dialog=android.app.Dialog(this)
    val actions=LinearLayout(this).apply{orientation=1};content.addView(actions)
    fun pdfButton(title:String, action:()->Unit){actions.addView(MaterialButton(this).apply{text=tr(title);isAllCaps=false;cornerRadius=dp(12);minHeight=dp(48);setOnClickListener{action()}},LinearLayout.LayoutParams(-1,-2))}
-   pdfButton("PDF সংরক্ষণ"){previewExportFile=file.absolutePath;previewPdfOut.launch(name)}
+   pdfButton("PDF সংরক্ষণ"){if(previewExportFile==null){previewExportFile=file.absolutePath;runCatching{previewPdfOut.launch(name)}.onFailure{previewExportFile=null;Toast.makeText(this,tr("PDF সংরক্ষণ ব্যর্থ"),Toast.LENGTH_SHORT).show()}}}
    pdfButton("PDF প্রিন্ট"){runCatching{PrayerPdfActions.print(this,file,name)}.onFailure{Toast.makeText(this,tr("PDF প্রিন্ট ব্যর্থ"),Toast.LENGTH_SHORT).show()}}
    pdfButton("PDF শেয়ার"){runCatching{PrayerPdfActions.share(this,file,tr("PDF শেয়ার"))}.onFailure{Toast.makeText(this,tr("PDF শেয়ার ব্যর্থ"),Toast.LENGTH_SHORT).show()}}
    pdfButton("বন্ধ"){dialog.dismiss()}
@@ -1064,7 +1066,7 @@ class MainActivity : AppCompatActivity() {
   if(!place.valid()){Toast.makeText(this,"ভারতের বৈধ স্থানাঙ্ক নির্বাচন করুন",Toast.LENGTH_LONG).show();return}
   if(!auto){prayerLocation.cancel();placeSearchGeneration++;prayerGpsStatus=""}
   GeoPrayerStore.save(prefs,place,auto);PrayerNotice.schedule(this)
-  if(page in listOf("হোম","নামাজের সময়","রমজান ক্যালেন্ডার"))render() else {CalendarWidget.refreshIfChanged(this);updatePrayerViews()}
+  if(page in listOf("হোম","নামাজের সময়","রমজান ক্যালেন্ডার"))render() else {prayerDayCache.clear();CalendarWidget.refreshIfChanged(this);updatePrayerViews()}
  }
  private fun startPrayerGps(request:Boolean,force:Boolean=false){
   if(!islamic())return
@@ -1080,7 +1082,7 @@ class MainActivity : AppCompatActivity() {
   prayerGpsStatus="বর্তমান লোকেশন খোঁজা হচ্ছে…"
   prayerLocation.start({loc->
    val place=GeoPrayer.Place("বর্তমান GPS অবস্থান",loc.latitude,loc.longitude)
-   if(place.valid()){prayerGpsStatus="GPS • আনুমানিক নির্ভুলতা ${loc.accuracy.toInt()} মিটার";applyPrayerPlace(place,true);Thread{val name=runCatching{android.location.Geocoder(this,java.util.Locale.getDefault()).getFromLocation(place.lat,place.lon,1)?.firstOrNull()?.let{a->listOfNotNull(a.subLocality ?: a.locality,a.subAdminArea,a.adminArea).distinct().joinToString(", ")}}.getOrNull();if(!name.isNullOrBlank())runOnUiThread{val current=GeoPrayerStore.place(prefs);if(!isDestroyed && islamic() && GeoPrayerStore.auto(prefs) && current?.lat==place.lat && current?.lon==place.lon)applyPrayerPlace(place.copy(name=name),true)}}.start()}else prayerGpsStatus="ভারতের বাইরে বা অবৈধ স্থানাঙ্ক; আগের অবস্থান অপরিবর্তিত"
+   if(place.valid()){val saved=GeoPrayerStore.place(prefs);val sameNamed=saved?.takeIf{it.lat==place.lat && it.lon==place.lon && it.name.isNotBlank() && it.name!="বর্তমান GPS অবস্থান"};prayerGpsStatus="GPS • আনুমানিক নির্ভুলতা ${loc.accuracy.toInt()} মিটার";if(sameNamed==null){applyPrayerPlace(place,true);Thread{val name=runCatching{android.location.Geocoder(this,java.util.Locale.getDefault()).getFromLocation(place.lat,place.lon,1)?.firstOrNull()?.let{a->listOfNotNull(a.subLocality ?: a.locality,a.subAdminArea,a.adminArea).distinct().joinToString(", ")}}.getOrNull();if(!name.isNullOrBlank())runOnUiThread{val current=GeoPrayerStore.place(prefs);if(!isDestroyed && islamic() && GeoPrayerStore.auto(prefs) && current?.lat==place.lat && current?.lon==place.lon)applyPrayerPlace(place.copy(name=name),true)}}.start()}}else prayerGpsStatus="ভারতের বাইরে বা অবৈধ স্থানাঙ্ক; আগের অবস্থান অপরিবর্তিত"
   },{msg->prayerGpsStatus=msg;if(page=="নামাজের সময়" && !isDestroyed && !isFinishing)render()})
  }
  private fun confirmPrayerPlaces(places:List<GeoPrayer.Place>){

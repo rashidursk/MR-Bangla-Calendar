@@ -19,7 +19,7 @@ object SolarCalendar {
  }
  private fun bn(n:Int)=n.toString().map{"০১২৩৪৫৬৭৮৯"[it-'0']}.joinToString("")
  private fun sign(d:LocalDate,m:Double)=(AstroPanjika.solarLongitude(d,m)/30).toInt()
- private val ingressCache=mutableMapOf<YearMonth,Ingress>()
+ private val ingressCache=object:LinkedHashMap<YearMonth,Ingress>(48,0.75f,true){override fun removeEldestEntry(eldest:MutableMap.MutableEntry<YearMonth,Ingress>?)=size>48}
  @Synchronized fun ingress(ym:YearMonth):Ingress? {
   if(ym.year !in 1999..2051)return null
   ingressCache[ym]?.let{return it}
@@ -33,7 +33,7 @@ object SolarCalendar {
   }
   return null
  }
- private val startCache=mutableMapOf<YearMonth,Start>()
+ private val startCache=object:LinkedHashMap<YearMonth,Start>(48,0.75f,true){override fun removeEldestEntry(eldest:MutableMap.MutableEntry<YearMonth,Start>?)=size>48}
  @Synchronized private fun start(ym:YearMonth):Start? {
   startCache[ym]?.let{return it}
   val ing=ingress(ym) ?: return null

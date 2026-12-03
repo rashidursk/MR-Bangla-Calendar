@@ -19,9 +19,17 @@ class QiblaCompass(context: Context, private val fg:Int, private val accent:Int,
  fun setTarget(lat:Double,lon:Double,angle:Double){
   aligned=false;target=angle.toFloat();declination=GeomagneticField(lat.toFloat(),lon.toFloat(),0f,System.currentTimeMillis()).declination;invalidate()
  }
- override fun onAttachedToWindow(){super.onAttachedToWindow();sensor?.let{manager.registerListener(this,it,SensorManager.SENSOR_DELAY_UI)}}
- override fun onDetachedFromWindow(){manager.unregisterListener(this);super.onDetachedFromWindow()}
- override fun onWindowVisibilityChanged(visibility:Int){super.onWindowVisibilityChanged(visibility);if(visibility==VISIBLE && isAttachedToWindow){sensor?.let{manager.registerListener(this,it,SensorManager.SENSOR_DELAY_UI)}}else{manager.unregisterListener(this)}}
+ private var listening=false
+ private fun syncSensor(){
+  val wanted=isAttachedToWindow && windowVisibility==VISIBLE && isShown && hasWindowFocus()
+  if(wanted && !listening){sensor?.let{listening=manager.registerListener(this,it,SensorManager.SENSOR_DELAY_UI)}}
+  else if(!wanted && listening){manager.unregisterListener(this);listening=false;aligned=false}
+ }
+ override fun onAttachedToWindow(){super.onAttachedToWindow();syncSensor()}
+ override fun onDetachedFromWindow(){manager.unregisterListener(this);listening=false;aligned=false;super.onDetachedFromWindow()}
+ override fun onWindowFocusChanged(hasWindowFocus:Boolean){super.onWindowFocusChanged(hasWindowFocus);syncSensor()}
+ override fun onWindowVisibilityChanged(visibility:Int){super.onWindowVisibilityChanged(visibility);syncSensor()}
+ override fun onVisibilityChanged(changedView:View,visibility:Int){super.onVisibilityChanged(changedView,visibility);if(isAttachedToWindow)syncSensor()}
  override fun onAccuracyChanged(sensor:Sensor?,value:Int){accuracy=value;invalidate()}
  override fun onSensorChanged(event:SensorEvent){
   SensorManager.getRotationMatrixFromVector(matrix,event.values)
@@ -30,6 +38,7 @@ class QiblaCompass(context: Context, private val fg:Int, private val accent:Int,
   if(!angles[0].isFinite())return;val raw=Math.toDegrees(angles[0].toDouble()).toFloat();val previous=heading;heading=if(previous==null)raw else (previous+0.22f*((raw-previous+540f)%360f-180f)+360f)%360f;val err=target?.let{IslamicTools.delta(it.toDouble(),(heading!!+declination).toDouble())};val now=err!=null && kotlin.math.abs(err)<=3 && accuracy>=2;if(now && !aligned)performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);aligned=now;invalidate()
  }
  override fun onDraw(c:Canvas){super.onDraw(c);val x=width/2f;val y=height*.43f;val r=minOf(width*.36f,height*.32f)
+  if(r<=0f)return
   paint.style=Paint.Style.FILL;paint.shader=RadialGradient(x,y,r,intArrayOf(0xff245b4c.toInt(),0xff102b25.toInt()),null,Shader.TileMode.CLAMP);c.drawCircle(x,y,r,paint);paint.shader=null;paint.color=0xffd7b86d.toInt();paint.style=Paint.Style.STROKE;paint.strokeWidth=5f;c.drawCircle(x,y,r,paint);paint.style=Paint.Style.FILL;paint.textAlign=Paint.Align.CENTER;paint.textSize=14*resources.displayMetrics.scaledDensity
   val h=heading;val t=target
   val north=if(h==null)0f else (h+declination+360)%360

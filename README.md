@@ -279,3 +279,61 @@ Eight Quranic supplications with verse references, Bengali approximate pronuncia
 - Fix monthly prayer analytics ProgressBar property shadowing reported by Kotlin compiler at MainActivity.kt:640.
 - Preserve signing configuration and all existing features.
 - Full Android build pending.
+
+## v6.0.0 — stability candidate
+- Keep countdown running for ring-only screens; invalidate prayer cache on location changes outside prayer pages.
+- Register Qibla sensor only while visible and avoid duplicate registration; guard zero-size drawing.
+- Explicitly block cleartext network traffic. Existing HTTPS sync and backup settings unchanged.
+- Version code 87; existing signing configuration unchanged.
+- Focused countdown test: 14 assertions passed. Android build/device benchmarks not run.
+
+## v6.0.1 — resource efficiency candidate
+- PDF preview bitmap bounded by screen width (480–1440 px) and 1600 px height, without changing exported PDF resolution.
+- Foreground GPS requests use a one-second minimum interval; existing accuracy and timeout policy retained.
+- Reuse existing geocoded place name when exact coordinates match; no new geocoder thread for that case.
+- Skip unused Hijri conversion in classic/compact widgets.
+- Lossless legacy PNG optimization if smaller; no resource removal or release shrinker enabled.
+- Existing signing, package, preferences, backup unchanged. Full Android build, startup/RAM/battery/APK benchmarks pending.
+
+## v6.0.2 — language and compact settings candidate
+- Correct dashboard language preference lookup; localize selected settings labels and artwork status.
+- Compact settings rows, preserve all actions and preference keys.
+- Confirm exit from Home; preserve existing subpage back routing.
+- Language helper tests and XML validation only; Android build/device checks pending.
+
+## v6.0.3 — targeted security and release candidate
+- Restrict preview export reads to canonical PDF files inside the app-owned PDF cache.
+- Clean expired PDF cache files on activity creation after seven days, preserving a pending export path; no immediate deletion of recently shared documents.
+- Suspend Qibla sensor when window loses focus, resume on focus when visible.
+- Limit GitHub Actions token to repository contents read. Existing signing secrets, package, permissions and backup unchanged.
+- No resource shrinker enabled; Android build, startup and APK size measurements pending.
+
+## v6.0.4
+Bounded 48-entry solar ingress and month-start LRU caches; widget snapshot uses the same IST date as widget rendering; PDF cache maintenance moved off the UI thread using application context. CI reports signed APK byte size. Existing signing, permissions, backup and data keys unchanged. Full Android build, device performance and UI audit pending.
+
+
+## v6.0.5 UI accessibility
+- Small screens (<360dp) or font scale >=1.3 use at most two dashboard columns; saved preferences remain unchanged.
+- Dashboard tiles use minimum heights with wrap-content rows; bottom navigation adapts to text height.
+- Respect system animation settings and remove per-tile entrance animations.
+- Increase secondary settings text opacity in dark mode.
+- No backup, signing or application ID changes. Android build and device tests pending.
+
+## v6.0.6 notification quality
+- Avoid scheduling wake-up alarms when system notifications are disabled or runtime notification permission is absent.
+- Avoid scanning personal event preferences when daily notices are disabled.
+- Existing inexact alarm timing, signing, application ID and backup settings retained.
+- Android build and device testing pending. No resource shrinking enabled.
+
+
+## v6.0.7 — Targeted language cleanup
+- Added calendar, astronomy and About labels; localized About description and developer heading.
+- Shared digit conversion helper preserves existing Bengali internal date format; English digit conversion tested but not applied globally.
+- Version code 94; CI artifact updated. All existing resources, permissions, signing and storage retained.
+- UI language test passed locally (15 assertions); XML validated. Android compilation, full localization and APK shrink/size benchmarks not performed. Backup upgrade skipped.
+
+## v6.0.8 — Targeted PDF release quality fixes
+- Restrict monthly calendar PDF cell text to cell width (63 points).
+- Prevent duplicate preview save launches and handle launch failures.
+- Close print output on cancellation or invalid selection, validate cache path again, stop copying when cancelled.
+- Version code 95; CI artifact updated. No changes to permissions, signing, storage keys, backup or resources. Full Android compilation, device print testing, security/offline audit and APK size reduction not verified. Resource shrinker remains disabled.

@@ -21,6 +21,7 @@ class PrayerNotice : BroadcastReceiver() {
             alarm.cancel(pending(c))
             if (p.getString("calendar_mode", "")!="muslim" || !p.getBoolean("prayer_notice", false)) return
             if (Build.VERSION.SDK_INT >= 33 && c.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+            if (!c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()) return
             val enabledNames=PrayerCountdown.prayers.filter{p.getBoolean("notice_prayer_$it",true)}
             if(enabledNames.isEmpty()) return
             val target = PrayerCountdown.next(ZonedDateTime.now(PrayerCountdown.zone),enabledNames) { d ->
