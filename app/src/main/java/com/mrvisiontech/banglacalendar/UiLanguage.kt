@@ -1,6 +1,9 @@
 package com.mrvisiontech.banglacalendar
 object UiLanguage {
  private val words=mapOf(
+"জ্যোতির্বিজ্ঞান" to "Astronomy",
+"অ্যাপ নিয়ন্ত্রণ" to "App controls",
+"বের হোন" to "Exit",
 "নির্বাচিত দিন" to "Selected day",
 "তথ্যসূত্র" to "Sources",
 "ব্যক্তিগত ডায়েরি" to "Personal diary",
