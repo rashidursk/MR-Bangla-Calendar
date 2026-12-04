@@ -21,7 +21,7 @@ object BengaliAnnual {
   val p=raw.split('|',limit=6);require(p.size==6 && p[0] in listOf("WB","BD"));val day=p[1].toInt();val month=p[2].toInt();val start=LocalDate.parse(p[3]);require(day in 1..32 && month in 0..11 && p[4] in listOf("জন্মদিন","বার্ষিকী","অন্যান্য") && p[5].isNotBlank() && p[5].length<=160);require(date(start,p[0]=="WB")?.let{it.day==day && it.month==month}==true);Event(p[5],p[4],p[0]=="WB",day,month,start)
  }.getOrNull()
  fun date(d:LocalDate,west:Boolean):Day? {
-  if(d.year !in 2000..2050)return null
+  if(d.year !in 1900..2100)return null
   if(west)return SolarCalendar.date(d)?.let{Day(it.day,it.month,it.year)}
   val year=if(d<LocalDate.of(d.year,4,14))d.year-1 else d.year
   var offset=ChronoUnit.DAYS.between(LocalDate.of(year,4,14),d).toInt()

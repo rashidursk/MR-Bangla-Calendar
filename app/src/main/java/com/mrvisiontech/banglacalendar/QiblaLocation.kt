@@ -13,6 +13,18 @@ import android.os.SystemClock
 
 /** Foreground-only one-shot lookup. No network upload or persisted GPS coordinates. */
 class QiblaLocation(private val context:Context) {
+ companion object {
+  fun englishStatus(msg:String):String=when {
+   msg.startsWith("বর্তমান লোকেশন পাওয়া গেছে") -> "Current Location Found • "+msg.substringAfter("• ")
+   msg.startsWith("সেরা উপলব্ধ") -> "Best Available Location • "+msg.substringAfter("• ")
+   msg.startsWith("সাম্প্রতিক লোকেশন ব্যবহার হচ্ছে") -> "Using Recent Location; Refreshing…"
+   msg.startsWith("সাম্প্রতিক") -> "Using Recent Location"
+   msg.startsWith("বর্তমান লোকেশন খোঁজা") -> "Finding Current Location…"
+   msg.startsWith("লোকেশন অনুমতি") -> "Location Permission Required"
+   msg.startsWith("লোকেশন চালু") -> "Enable Location Or Choose A City"
+   else -> "Location Unavailable; Retry Or Choose A City"
+  }
+ }
  private val manager=context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
  private val handler=Handler(Looper.getMainLooper())
  private var listener:LocationListener?=null

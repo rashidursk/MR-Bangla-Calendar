@@ -21,7 +21,7 @@ object SolarCalendar {
  private fun sign(d:LocalDate,m:Double)=(AstroPanjika.solarLongitude(d,m)/30).toInt()
  private val ingressCache=object:LinkedHashMap<YearMonth,Ingress>(48,0.75f,true){override fun removeEldestEntry(eldest:MutableMap.MutableEntry<YearMonth,Ingress>?)=size>48}
  @Synchronized fun ingress(ym:YearMonth):Ingress? {
-  if(ym.year !in 1999..2051)return null
+  if(ym.year !in 1899..2101)return null
   ingressCache[ym]?.let{return it}
   for(day in 1..ym.lengthOfMonth()){
    val d=ym.atDay(day);val initial=sign(d,0.0);val final=sign(d,1440.0)
@@ -43,7 +43,7 @@ object SolarCalendar {
   return Start(official ?: ing.date.plusDays(1),month,year).also{startCache[ym]=it}
  }
  fun date(d:LocalDate):BengaliDate? {
-  if(d.year !in 2000..2050)return null
+  if(d.year !in 1900..2100)return null
   val ym=YearMonth.from(d)
   val current=start(ym) ?: return null
   val st=if(d>=current.date)current else start(ym.minusMonths(1)) ?: return null
@@ -51,7 +51,7 @@ object SolarCalendar {
   return BengaliDate(day,st.month,st.year,d>=pac.first() && d<=LocalDate.of(2027,4,13))
  }
  fun summary(d:LocalDate,city:SolarTimes.City):List<String> {
-  if(d.year !in 2000..2050)return listOf("গণনার সীমা: ২০০০–২০৫০")
+  if(d.year !in 1900..2100)return listOf("গণনার সীমা: ১৯০০–২১০০")
   val rise=SolarTimes.sunriseMinutes(d,city) ?: return emptyList()
   val rashi=sign(d,rise.toDouble())
   val ym=YearMonth.from(d)

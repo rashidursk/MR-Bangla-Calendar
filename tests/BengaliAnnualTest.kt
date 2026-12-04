@@ -8,5 +8,5 @@ fun main(){
  val bd=BengaliAnnual.create("Anniversary","বার্ষিকী",false,LocalDate.of(2026,4,14))!!
  check(bd.next(LocalDate.of(2026,4,15))==LocalDate.of(2027,4,14));check(!bd.matches(d))
  val leap=BengaliAnnual.create("Leap","অন্যান্য",false,LocalDate.of(2028,3,14))!!
- check(leap.day==30 && leap.month==10);check(leap.next(LocalDate.of(2028,3,15))==LocalDate.of(2032,3,14));check(BengaliAnnual.decode("bad")==null);check(BengaliAnnual.create("","জন্মদিন",true,d)==null);check(BengaliAnnual.date(LocalDate.of(2051,1,1),true)==null);println("Bengali annual recurrence checks passed")
+ check(leap.day==30 && leap.month==10);check(leap.next(LocalDate.of(2028,3,15))==LocalDate.of(2032,3,14));check(BengaliAnnual.decode("bad")==null);check(BengaliAnnual.create("","জন্মদিন",true,d)==null);check(BengaliAnnual.date(LocalDate.of(2101,1,1),true)==null);println("Bengali annual recurrence checks passed")
 }
