@@ -231,7 +231,7 @@ object UiLanguage {
 "পঞ্জিকা শেয়ার" to "Share Panjika",
 "মাসিক নামাজের PDF" to "Monthly Prayer PDF",
 "রমজান PDF" to "Ramadan PDF",
-"আজকের পঞ্জিকা দেখুন ›" to "View Today’S Panjika ›",
+"আজকের পঞ্জিকা দেখুন ›" to "View Today’s Panjika ›",
 "নিজের মতো হোম স্ক্রিন" to "Customize Home Screen",
 "হোম স্ক্রিন উইজেট" to "Home Screen Widget",
 "উইজেট রিফ্রেশ করুন" to "Refresh Widget",
