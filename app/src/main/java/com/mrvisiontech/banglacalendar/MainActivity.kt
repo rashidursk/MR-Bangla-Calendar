@@ -627,34 +627,36 @@ class MainActivity : AppCompatActivity() {
      var zikr=prefs.getString("zikr_selected",names[0]) ?: names[0]
      var goal=prefs.getInt("zikr_goal",33).coerceIn(1,10000)
      fun key()="zikr_count_${day}_$zikr"
-     val ringHost=panel();val nameView=label(zikr,26f,ringHost).apply{gravity=Gravity.CENTER}
-     val countView=label("",24f,ringHost).apply{gravity=Gravity.CENTER}
-     val colors=listOf(accent,0xff087f68.toInt(),0xff926b25.toInt(),0xff3155a4.toInt())
-     var ringColor=prefs.getInt("zikr_color",0).coerceIn(0,3)
-     var ring=PrayerRing(this,colors[ringColor],fg);ringHost.addView(ring,LinearLayout.LayoutParams(-1,dp(180)))
-     fun refresh(){val n=prefs.getInt(key(),0);nameView.text=zikr;countView.text="$n / $goal";ring.update((n.toFloat()/goal).coerceIn(0f,1f),true,n.toString())}
-     fun increment(){val n=prefs.getInt(key(),0);val next=IslamicTools.increment(n);prefs.edit().putInt(key(),next).apply();if(next==goal && n!=next)countView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);refresh()}
-     ring.setOnClickListener{increment()}
-     val tasRow=LinearLayout(this);root.addView(tasRow)
-     button(homeText("তসবিহের রং","Tasbih Color"),tasRow){android.app.AlertDialog.Builder(this).setItems(arrayOf("Theme","Emerald","Gold","Blue")){_,i->ringColor=i;prefs.edit().putInt("zikr_color",i).apply();ringHost.removeView(ring);ring=PrayerRing(this,colors[i],fg);ringHost.addView(ring,LinearLayout.LayoutParams(-1,dp(180)));ring.setOnClickListener{increment()};refresh()}.show()}
-     fun selectZikr(value:String){zikr=value;prefs.edit().putString("zikr_selected",value).apply();refresh()}
-     button("জিকির নির্বাচন",tasRow){android.app.AlertDialog.Builder(this).setItems(names.toTypedArray()){_,i->selectZikr(names[i])}.show()}
-     val tasRow2=LinearLayout(this);root.addView(tasRow2)
-     button("নিজস্ব জিকির",tasRow2){val e=EditText(this);android.app.AlertDialog.Builder(this).setTitle(tr("নিজস্ব জিকির")).setView(e).setNegativeButton(tr("বাতিল"),null).setPositiveButton("OK"){_,_->e.text.toString().trim().take(80).takeIf{it.isNotEmpty()}?.let{selectZikr(it)}}.show()}
-     button("লক্ষ্য নির্বাচন",tasRow2){val goals=listOf(33,99,100,1000);android.app.AlertDialog.Builder(this).setItems(goals.map{it.toString()}.toTypedArray()){_,i->goal=goals[i];prefs.edit().putInt("zikr_goal",goal).apply();refresh()}.show()}
-     val countRow=LinearLayout(this);root.addView(countRow)
-     button("+ 1",countRow){increment()}
-     button("− 1",countRow){prefs.edit().putInt(key(),(prefs.getInt(key(),0)-1).coerceAtLeast(0)).apply();refresh()}
-     button("রিসেট",countRow){android.app.AlertDialog.Builder(this).setMessage(tr("আজকের গণনা মুছে ফেলবেন? ")).setNegativeButton(tr("বাতিল"),null).setPositiveButton("OK"){_,_->prefs.edit().remove(key()).apply();refresh()}.show()}
-     refresh()
-     label(if(english()) "Daily dhikr history" else "দৈনিক জিকিরের হিসাব",19f)
-     val today=java.time.LocalDate.parse(day);val month=today.withDayOfMonth(1);
+     val ringHost=panel();val nameView=label(zikr,26f,ringHost).apply{gravity=Gravity.CENTER;setTextColor(Color.WHITE)}
+     val countView=label("",16f,ringHost).apply{gravity=Gravity.CENTER;setTextColor(Color.WHITE)}
+     val colors=listOf(0xff456526.toInt(),0xff087f68.toInt(),0xff926b25.toInt(),0xff3155a4.toInt(),0xff823e76.toInt())
+     var ringColor=prefs.getInt("zikr_color",0).coerceIn(0,4)
+     ringHost.background=rounded(colors[ringColor],24)
+     val ring=TasbihRing(this);ringHost.addView(ring,LinearLayout.LayoutParams(-1,dp(220)))
+     val today=LocalDate.parse(day);val month=today.withDayOfMonth(1)
      fun total(date:LocalDate)=prefs.all.filterKeys{it.startsWith("zikr_count_${date}_")}.values.sumOf{(it as? Int ?: 0).toLong()}
-     val monthly=(1..today.dayOfMonth).sumOf{total(month.withDayOfMonth(it))}
-     label(homeText("এই মাসের মোট: ","Monthly total: ")+monthly,20f)
-     for(i in 0..6){val date=today.minusDays(i.toLong());label("$date • ${total(date)}",15f)}
-     label(homeText("কুরআনের দোয়া","Quranic supplications"),21f)
-     val search=EditText(this).apply{hint=homeText("দোয়া অনুসন্ধান","Search dua");setSingleLine(true);setTextColor(fg)};root.addView(search)
+     val summary=label("",15f,ringHost).apply{gravity=Gravity.CENTER;setTextColor(Color.WHITE)}
+     fun refresh(){val n=prefs.getInt(key(),0);nameView.text=zikr;countView.text=homeText("লক্ষ্য: ","Target: ")+goal;ring.update(n,goal,homeText("গণনা করতে ট্যাপ করুন","Tap To Count"),homeText("লক্ষ্য পূর্ণ","Target Completed"));summary.text=homeText("আজ: ","Today: ")+total(today)+"  •  "+homeText("এই মাস: ","This Month: ")+(1..today.dayOfMonth).sumOf{total(month.withDayOfMonth(it))}}
+     fun increment(){val n=prefs.getInt(key(),0);val next=IslamicTools.increment(n);prefs.edit().putInt(key(),next).apply();if(next==goal && n!=next)ring.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS) else if(prefs.getBoolean("zikr_haptic",true))ring.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);refresh()}
+     ring.setOnClickListener{increment()}
+     fun tasButton(text:String,parent:LinearLayout,action:()->Unit){parent.addView(MaterialButton(this).apply{this.text=text;isAllCaps=false;textSize=13f;cornerRadius=dp(14);minHeight=dp(48);minimumWidth=0;minWidth=0;setPadding(dp(4),0,dp(4),0);setOnClickListener{action()}},LinearLayout.LayoutParams(0,-2,1f).apply{setMargins(dp(4),dp(2),dp(4),dp(2))})}
+     val countRow=LinearLayout(this);ringHost.addView(countRow,3)
+     tasButton("− 1",countRow){prefs.edit().putInt(key(),(prefs.getInt(key(),0)-1).coerceAtLeast(0)).apply();refresh()}
+     tasButton("+ 1",countRow){increment()}
+     tasButton(homeText("রিসেট","Reset"),countRow){android.app.AlertDialog.Builder(this).setMessage(tr("আজকের গণনা মুছে ফেলবেন? ")).setNegativeButton(tr("বাতিল"),null).setPositiveButton("OK"){_,_->prefs.edit().remove(key()).apply();refresh()}.show()}
+     val controls=panel();val tasRow=LinearLayout(this);controls.addView(tasRow)
+     fun selectZikr(value:String){zikr=value;prefs.edit().putString("zikr_selected",value).apply();refresh()}
+     tasButton(homeText("জিকির নির্বাচন","Choose Dhikr"),tasRow){android.app.AlertDialog.Builder(this).setItems(names.toTypedArray()){_,i->selectZikr(names[i])}.show()}
+     fun setGoal(value:Int){goal=value.coerceIn(1,10000);prefs.edit().putInt("zikr_goal",goal).apply();refresh()}
+     tasButton(homeText("লক্ষ্য নির্বাচন","Choose Target"),tasRow){val goals=listOf(33,99,100,1000);android.app.AlertDialog.Builder(this).setItems((goals.map{it.toString()}+homeText("নিজস্ব","Custom")).toTypedArray()){_,i->if(i<goals.size)setGoal(goals[i]) else {val e=EditText(this).apply{inputType=android.text.InputType.TYPE_CLASS_NUMBER;setText(goal.toString())};android.app.AlertDialog.Builder(this).setTitle(homeText("নিজস্ব লক্ষ্য (১–১০০০০)","Custom Target (1–10000)")).setView(e).setNegativeButton(tr("বাতিল"),null).setPositiveButton("OK"){_,_->e.text.toString().toIntOrNull()?.let{setGoal(it)}}.show()}}.show()}
+     val tasRow2=LinearLayout(this);controls.addView(tasRow2)
+     tasButton(homeText("নিজস্ব জিকির","Custom Dhikr"),tasRow2){val e=EditText(this);android.app.AlertDialog.Builder(this).setTitle(tr("নিজস্ব জিকির")).setView(e).setNegativeButton(tr("বাতিল"),null).setPositiveButton("OK"){_,_->e.text.toString().trim().take(80).takeIf{it.isNotEmpty()}?.let{selectZikr(it)}}.show()}
+     tasButton(homeText("তসবিহের রং","Tasbih Color"),tasRow2){android.app.AlertDialog.Builder(this).setItems(arrayOf("Olive","Emerald","Gold","Blue","Purple")){_,i->ringColor=i;prefs.edit().putInt("zikr_color",i).apply();ringHost.background=rounded(colors[i],24)}.show()}
+     val haptic=android.widget.Switch(this).apply{text=homeText("কম্পন","Vibration");setTextColor(fg);isChecked=prefs.getBoolean("zikr_haptic",true);setOnCheckedChangeListener{_,checked->prefs.edit().putBoolean("zikr_haptic",checked).apply()}};controls.addView(haptic)
+     button(homeText("জিকিরের ইতিহাস","Dhikr History"),controls){val history=(0..29).joinToString("\n"){i->val date=today.minusDays(i.toLong());"$date  •  ${total(date)}"};android.app.AlertDialog.Builder(this).setTitle(homeText("দৈনিক জিকিরের হিসাব","Daily Dhikr History")).setMessage(homeText("এই মাসের মোট: ","Monthly Total: ")+(1..today.dayOfMonth).sumOf{total(month.withDayOfMonth(it))}+"\n\n"+history).setPositiveButton("OK",null).show()}
+     refresh()
+     label(homeText("কুরআনের দোয়া","Quranic Supplications"),21f)
+     val search=EditText(this).apply{hint=homeText("দোয়া অনুসন্ধান","Search Dua");setSingleLine(true);setTextColor(fg)};root.addView(search)
      val categories=listOf("all","general","knowledge","forgiveness","family","favorites")
      var category="all";var arabicSize=prefs.getInt("dua_font",26).coerceIn(20,40)
      val results=LinearLayout(this).apply{orientation=1};
@@ -664,7 +666,7 @@ class MainActivity : AppCompatActivity() {
       for(d in found){val card=panel(results);label(d.arabic,arabicSize.toFloat(),card).apply{gravity=Gravity.RIGHT};label(d.pronunciation,15f,card);label(if(english())d.en else d.bn,16f,card);label("Quran ${d.id}",13f,card);val actions=LinearLayout(this);card.addView(actions);button(if(d.id in favorites()) "★" else "☆",actions){val set=favorites().toMutableSet();if(!set.add(d.id))set.remove(d.id);prefs.edit().putStringSet("dua_favorites",set).apply();renderDuas()};button(homeText("শেয়ার","Share"),actions){startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).apply{type="text/plain";putExtra(android.content.Intent.EXTRA_TEXT,report(d))},homeText("দোয়া শেয়ার","Share dua")))};button("PDF",actions){dailyExportText=report(d);dailyPdfOut.launch("MR-Dua-${d.id.replace(':','-')}.pdf")}}
      }
      button(homeText("বিষয় নির্বাচন","Category")){android.app.AlertDialog.Builder(this).setItems((if(english())listOf("All","General","Knowledge","Forgiveness","Family","Favorites") else listOf("সব","সাধারণ","জ্ঞান","ক্ষমা","পরিবার","পছন্দের")).toTypedArray()){_,i->category=categories[i];renderDuas()}.show()}
-     button(homeText("আরবি অক্ষরের আকার","Arabic font size")){val sizes=listOf(20,26,32,40);android.app.AlertDialog.Builder(this).setItems(sizes.map{it.toString()}.toTypedArray()){_,i->arabicSize=sizes[i];prefs.edit().putInt("dua_font",arabicSize).apply();renderDuas()}.show()}
+     button(homeText("আরবি অক্ষরের আকার","Arabic Font Size")){val sizes=listOf(20,26,32,40);android.app.AlertDialog.Builder(this).setItems(sizes.map{it.toString()}.toTypedArray()){_,i->arabicSize=sizes[i];prefs.edit().putInt("dua_font",arabicSize).apply();renderDuas()}.show()}
      root.addView(results);search.addTextChangedListener(object:android.text.TextWatcher{override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){};override fun onTextChanged(s:CharSequence?,start:Int,before:Int,count:Int){renderDuas()};override fun afterTextChanged(s:android.text.Editable?) {}});renderDuas()
 
     }
