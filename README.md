@@ -338,5 +338,5 @@ Bounded 48-entry solar ingress and month-start LRU caches; widget snapshot uses 
 - Close print output on cancellation or invalid selection, validate cache path again, stop copying when cancelled.
 - Version code 95; CI artifact updated. No changes to permissions, signing, storage keys, backup or resources. Full Android compilation, device print testing, security/offline audit and APK size reduction not verified. Resource shrinker remains disabled.
 
-## v6.0.9 — Navigation separation
+## v6.1.0 — Navigation separation
 Drawer: Home, All services, Settings and app controls. More: responsive service cards, no repeated Calendar/Panjika tabs or app settings. Islamic mode filtering and shortcut IDs preserved. Astronomy translation and dedicated icons added. No backup or signing changes. Full Android build/device test pending.
